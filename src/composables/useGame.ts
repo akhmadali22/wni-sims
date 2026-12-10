@@ -11,6 +11,7 @@ import {
   dispatchGameAction,
   endPrisonTurn,
   endTurn,
+  getPropertyDefinitionForTile,
   rollDice,
 } from "../engine/GameEngine";
 import { board } from "../data/board";
@@ -58,23 +59,51 @@ export function useGame(options: UseGameOptions = {}) {
     return `ui-${gameState.revision}-${suffix}`;
   }
 
-  function resolvePendingMovement(gameState: GameState): GameState {
-    let nextState = dispatchGameAction(gameState, {
-      id: actionId(gameState, "move"),
-      type: "RESOLVE_MOVEMENT",
-    });
+  const pendingPropertyOffer = computed(() => {
+    const decision = state.value?.pendingDecision;
+    if (!decision || decision.kind !== "buy_property" || !decision.propertyId) {
+      return null;
+    }
+    const actor = state.value?.players.find(
+      (player) => player.id === decision.actorId,
+    );
+    const property =
+      decision.tileIndex !== undefined
+        ? getPropertyDefinitionForTile(decision.tileIndex)
+        : null;
+    if (!actor || !property) {
+      return null;
+    }
+    return {
+      decision,
+      actor,
+      property,
+    };
+  });
 
+  function advancePostDestination(gameState: GameState): GameState {
+    let nextState = gameState;
     while (
       nextState.phase !== "awaiting_end_turn" &&
-      nextState.phase !== "finished"
+      nextState.phase !== "finished" &&
+      !nextState.pendingDecision &&
+      !nextState.pendingPayment
     ) {
       nextState = dispatchGameAction(nextState, {
         id: actionId(nextState, "advance"),
         type: "ADVANCE_RESOLUTION",
       });
     }
-
     return nextState;
+  }
+
+  function resolvePendingMovement(gameState: GameState): GameState {
+    const movedState = dispatchGameAction(gameState, {
+      id: actionId(gameState, "move"),
+      type: "RESOLVE_MOVEMENT",
+    });
+
+    return advancePostDestination(movedState);
   }
 
   function delay(duration: number) {
@@ -194,6 +223,30 @@ export function useGame(options: UseGameOptions = {}) {
     }
   }
 
+  function buyPendingProperty() {
+    if (!state.value || !pendingPropertyOffer.value) {
+      throw new Error("Tidak ada penawaran properti aktif.");
+    }
+    const afterBuy = dispatchGameAction(state.value, {
+      id: actionId(state.value, "buy-property"),
+      type: "BUY_PROPERTY",
+      propertyId: pendingPropertyOffer.value.property.id,
+    });
+    state.value = advancePostDestination(afterBuy);
+  }
+
+  function skipPendingProperty() {
+    if (!state.value || !pendingPropertyOffer.value) {
+      throw new Error("Tidak ada penawaran properti aktif.");
+    }
+    const afterSkip = dispatchGameAction(state.value, {
+      id: actionId(state.value, "skip-property"),
+      type: "SKIP_PROPERTY",
+      propertyId: pendingPropertyOffer.value.property.id,
+    });
+    state.value = advancePostDestination(afterSkip);
+  }
+
   function finishTurn() {
     if (!state.value) {
       throw new Error("Permainan belum dimulai.");
@@ -217,9 +270,12 @@ export function useGame(options: UseGameOptions = {}) {
     currentPlayer,
     movementAnimation,
     isAnimatingMovement,
+    pendingPropertyOffer,
     startGame,
     throwDice,
     cancelMovementAnimation,
+    buyPendingProperty,
+    skipPendingProperty,
     finishTurn,
     finishPrisonTurn,
   };

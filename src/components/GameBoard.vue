@@ -8,13 +8,16 @@ import {
   PROVISIONAL_TILES_PER_SIDE,
 } from "../data/board";
 
-import type { Player } from "../types/game";
+import type { Player, PropertyState } from "../types/game";
 import type { PawnMovementAnimation } from "../animation/pawnMovement";
 import { getPawnSlotOffset } from "../animation/pawnMovement";
+import { getTileDetails } from "../data/tileDetails";
+import TileInspector from "./TileInspector.vue";
 
 const props = defineProps<{
   players: Player[];
   movementAnimation: PawnMovementAnimation | null;
+  propertyStates?: Record<string, PropertyState>;
 }>();
 
 const WIDTH = 1100;
@@ -496,20 +499,36 @@ const positionedTiles = computed(() =>
   }),
 );
 
-const positionedPawns = computed(() =>
-  props.players.map((player, playerIndex) => {
+const positionedPawns = computed(() => {
+  const playersByTile = new Map<number, Player[]>();
+  for (const player of props.players) {
+    const visualPosition = getVisualPosition(player);
+    const group = playersByTile.get(visualPosition) ?? [];
+    group.push(player);
+    playersByTile.set(visualPosition, group);
+  }
+
+  return props.players.map((player, playerIndex) => {
     const visualPosition = getVisualPosition(player);
     const tile = positionedTiles.value.find(
       (candidate) => candidate.index === visualPosition,
     );
-    const offset = getPawnSlotOffset(playerIndex);
+    const coOccupants = playersByTile.get(visualPosition) ?? [player];
+    const coOccupantIndex = coOccupants.findIndex(
+      (candidate) => candidate.id === player.id,
+    );
+    const offset = getPawnSlotOffset(
+      playerIndex,
+      coOccupants.length,
+      coOccupantIndex,
+    );
     const isMoving = props.movementAnimation?.playerId === player.id;
 
     return {
       ...player,
       visualPosition,
       x: (tile?.x ?? CENTER.x) + offset.x,
-      y: (tile?.y ?? CENTER.y) + offset.y + 24,
+      y: (tile?.y ?? CENTER.y) + offset.y,
       isMoving,
       currentStep: isMoving
         ? props.movementAnimation?.currentStep ?? 0
@@ -521,8 +540,8 @@ const positionedPawns = computed(() =>
         ? props.movementAnimation?.hopDurationMs ?? 0
         : 0,
     };
-  }),
-);
+  });
+});
 
 /*
  * Jalur penghubung mengikuti urutan indeks papan.
@@ -544,6 +563,24 @@ const panY = ref(0);
 
 const isDragging = ref(false);
 const isPanning = ref(false);
+const didDragMove = ref(false);
+const selectedTileIndex = ref<number | null>(null);
+
+const selectedTileDetails = computed(() =>
+  selectedTileIndex.value === null
+    ? null
+    : getTileDetails(
+        selectedTileIndex.value,
+        props.players,
+        props.propertyStates,
+      ),
+);
+
+function selectTile(index: number) {
+  if (didDragMove.value) return;
+  selectedTileIndex.value =
+    selectedTileIndex.value === index ? null : index;
+}
 
 let pointerStartX = 0;
 let pointerStartY = 0;
@@ -569,6 +606,7 @@ function startBoardDrag(event: PointerEvent) {
 
   isDragging.value = true;
   isPanning.value = event.shiftKey;
+  didDragMove.value = false;
 
   pointerStartX = event.clientX;
   pointerStartY = event.clientY;
@@ -578,7 +616,9 @@ function startBoardDrag(event: PointerEvent) {
   initialPanX = panX.value;
   initialPanY = panY.value;
 
-  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  if (!target.closest(".tile-group")) {
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
 }
 
 function moveBoardDrag(event: PointerEvent) {
@@ -586,6 +626,10 @@ function moveBoardDrag(event: PointerEvent) {
 
   const dx = event.clientX - pointerStartX;
   const dy = event.clientY - pointerStartY;
+
+  if (Math.hypot(dx, dy) > 4) {
+    didDragMove.value = true;
+  }
 
   if (isPanning.value || event.shiftKey) {
     panX.value = initialPanX + dx;
@@ -673,7 +717,7 @@ function resetBoardView() {
       >Reset view</button>
 
       <span class="board-help">
-        Drag: rotasi · Shift + drag: geser · Scroll: zoom
+        Klik petak: info · Drag: rotasi · Shift + drag: geser · Scroll: zoom
       </span>
     </div>
 
@@ -825,6 +869,14 @@ function resetBoardView() {
           :key="tile.id"
           :transform="`translate(${tile.x} ${tile.y}) rotate(${tile.rotation})`"
           class="tile-group"
+          :class="{ 'tile-group--selected': selectedTileIndex === tile.index }"
+          role="button"
+          tabindex="0"
+          :aria-label="`Petak ${tile.index + 1}: ${tile.name}`"
+          :aria-pressed="selectedTileIndex === tile.index"
+          @click.stop="selectTile(tile.index)"
+          @keydown.enter.prevent="selectTile(tile.index)"
+          @keydown.space.prevent="selectTile(tile.index)"
         >
           <path
             v-if="tile.isCorner"
@@ -834,8 +886,8 @@ function resetBoardView() {
                 ? tile.color
                 : tile.lightColor
             "
-            :stroke="tile.color"
-            stroke-width="3"
+            :stroke="selectedTileIndex === tile.index ? '#083c2d' : tile.color"
+            :stroke-width="selectedTileIndex === tile.index ? 5 : 3"
             stroke-linecap="round"
             stroke-linejoin="round"
           />
@@ -851,8 +903,8 @@ function resetBoardView() {
                 ? tile.color
                 : tile.lightColor
             "
-            :stroke="tile.color"
-            stroke-width="3"
+            :stroke="selectedTileIndex === tile.index ? '#083c2d' : tile.color"
+            :stroke-width="selectedTileIndex === tile.index ? 5 : 3"
             stroke-linecap="round"
             stroke-linejoin="round"
           />
@@ -952,6 +1004,12 @@ function resetBoardView() {
         </g>
       </svg>
     </div>
+
+    <!-- Panel informasi petak yang diklik -->
+    <TileInspector
+      :details="selectedTileDetails"
+      @close="selectedTileIndex = null"
+    />
 
     <!-- Legenda warna pulau -->
     <div class="island-legend">
@@ -1094,6 +1152,24 @@ function resetBoardView() {
   stroke: #f6faf7;
   stroke-width: 5px;
   stroke-linejoin: round;
+}
+
+.tile-group {
+  cursor: pointer;
+  transition: filter 140ms ease;
+}
+
+.tile-group:hover {
+  filter: brightness(0.95);
+}
+
+.tile-group:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 6px rgb(8 60 45 / 55%));
+}
+
+.tile-group--selected {
+  filter: drop-shadow(0 4px 10px rgb(8 60 45 / 35%));
 }
 
 .tile-symbol {

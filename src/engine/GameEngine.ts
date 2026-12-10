@@ -4,7 +4,7 @@ import {
   MIN_PLAYERS,
 } from "../config/game";
 import { board } from "../data/board";
-import { properties } from "../data/properties";
+import { properties, type PropertyDefinition } from "../data/properties";
 import type {
   AccountId,
   FinancialTransaction,
@@ -403,6 +403,156 @@ function finishTurnRotation(state: GameState): GameState {
   };
 }
 
+function normalizePropertyKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+const propertyByKey = new Map<string, PropertyDefinition>(
+  properties.map((property) => [normalizePropertyKey(property.name), property]),
+);
+
+const propertyById = new Map<string, PropertyDefinition>(
+  properties.map((property) => [property.id, property]),
+);
+
+export function getPropertyDefinitionForTile(
+  tileIndex: number,
+): PropertyDefinition | null {
+  const tile = board[tileIndex];
+  if (!tile || tile.type !== "property") {
+    return null;
+  }
+  return propertyByKey.get(normalizePropertyKey(tile.name)) ?? null;
+}
+
+export function getPropertyRent(
+  definition: PropertyDefinition,
+  housingLevel: number,
+): number {
+  if (housingLevel <= 0) return definition.rent.empty;
+  if (housingLevel === 1) return definition.rent.subsidy1;
+  if (housingLevel === 2) return definition.rent.subsidy2;
+  return definition.rent.okb;
+}
+
+function getPostDestinationPhase(state: GameState): GameState["phase"] {
+  return state.dice?.[0] === state.dice?.[1]
+    ? "resolving_doubles_destiny"
+    : "awaiting_end_turn";
+}
+
+function resolveDestinationTile(state: GameState, actionId: string): GameState {
+  const player = state.players[state.currentPlayerIndex];
+  if (!player) {
+    return {
+      ...state,
+      phase: getPostDestinationPhase(state),
+    };
+  }
+
+  const definition = getPropertyDefinitionForTile(player.position);
+  if (!definition) {
+    return {
+      ...state,
+      phase: getPostDestinationPhase(state),
+    };
+  }
+
+  const propertyState = state.propertyStates[definition.id] ?? {
+    propertyId: definition.id,
+    owner: { kind: "unowned" as const },
+    housingLevel: 0,
+  };
+
+  if (propertyState.owner.kind === "unowned") {
+    if (player.cash < definition.price) {
+      return {
+        ...state,
+        phase: getPostDestinationPhase(state),
+        logs: [
+          ...state.logs,
+          createLog(
+            state,
+            `${player.name} mendarat di ${definition.name} (Rp${definition.price.toLocaleString("id-ID")}), tetapi saldo tidak mencukupi untuk membeli.`,
+          ),
+        ],
+      };
+    }
+
+    return {
+      ...state,
+      pendingDecision: {
+        id: `buy-property-${state.revision}-${definition.id}`,
+        actorId: player.id,
+        kind: "buy_property",
+        optionIds: ["buy", "skip"],
+        source: actionId,
+        propertyId: definition.id,
+        tileIndex: player.position,
+        price: definition.price,
+      },
+      logs: [
+        ...state.logs,
+        createLog(
+          state,
+          `${definition.name} tersedia seharga Rp${definition.price.toLocaleString("id-ID")}. Menunggu keputusan ${player.name}.`,
+        ),
+      ],
+    };
+  }
+
+  if (
+    propertyState.owner.kind === "player" &&
+    propertyState.owner.playerId !== player.id
+  ) {
+    const ownerId = propertyState.owner.playerId;
+    const owner = state.players.find((candidate) => candidate.id === ownerId);
+    const rentAmount = getPropertyRent(definition, propertyState.housingLevel);
+    const txResult = applyFinancialTransaction(state, {
+      id: `rent-${state.revision}-${definition.id}`,
+      payerId: player.id,
+      payeeId: ownerId,
+      amount: rentAmount,
+      reason: "property_rent",
+      source: actionId,
+    });
+
+    const ownerName = owner?.name ?? ownerId;
+    if (txResult.status === "applied") {
+      return {
+        ...txResult.state,
+        phase: getPostDestinationPhase(txResult.state),
+        logs: [
+          ...txResult.state.logs,
+          createLog(
+            txResult.state,
+            `${player.name} membayar sewa ${definition.name} sebesar Rp${rentAmount.toLocaleString("id-ID")} kepada ${ownerName}.`,
+          ),
+        ],
+      };
+    }
+
+    return {
+      ...txResult.state,
+      logs: [
+        ...txResult.state.logs,
+        createLog(
+          txResult.state,
+          `${player.name} kekurangan dana Rp${txResult.shortfall.toLocaleString("id-ID")} untuk membayar sewa ${definition.name} sebesar Rp${rentAmount.toLocaleString("id-ID")} kepada ${ownerName}.`,
+        ),
+      ],
+    };
+  }
+
+  return {
+    ...state,
+    phase: getPostDestinationPhase(state),
+  };
+}
+
 export function dispatchGameAction(
   state: GameState,
   action: GameAction,
@@ -411,7 +561,15 @@ export function dispatchGameAction(
     throw new Error(`Aksi ${action.id} sudah diproses.`);
   }
 
-  if (state.pendingDecision || state.pendingPayment) {
+  if (
+    state.pendingDecision &&
+    action.type !== "BUY_PROPERTY" &&
+    action.type !== "SKIP_PROPERTY"
+  ) {
+    throw new Error("Pending decision atau payment harus diselesaikan terlebih dahulu.");
+  }
+
+  if (state.pendingPayment) {
     throw new Error("Pending decision atau payment harus diselesaikan terlebih dahulu.");
   }
 
@@ -479,12 +637,7 @@ export function dispatchGameAction(
           nextState = { ...state, phase: "resolving_destination" };
           break;
         case "resolving_destination":
-          nextState = {
-            ...state,
-            phase: state.dice?.[0] === state.dice?.[1]
-              ? "resolving_doubles_destiny"
-              : "awaiting_end_turn",
-          };
+          nextState = resolveDestinationTile(state, action.id);
           break;
         case "resolving_doubles_destiny":
           nextState = { ...state, phase: "awaiting_end_turn" };
@@ -497,6 +650,92 @@ export function dispatchGameAction(
             `Tidak ada resolusi otomatis untuk fase ${state.phase}.`,
           );
       }
+      break;
+    }
+    case "BUY_PROPERTY": {
+      requirePhase(state, "resolving_destination");
+      if (
+        !state.pendingDecision ||
+        state.pendingDecision.kind !== "buy_property" ||
+        state.pendingDecision.propertyId !== action.propertyId
+      ) {
+        throw new Error("Tidak ada keputusan pembelian properti yang cocok.");
+      }
+      const player = state.players.find(
+        (candidate) => candidate.id === state.pendingDecision?.actorId,
+      );
+      const definition = propertyById.get(action.propertyId);
+      if (!player || !definition) {
+        throw new Error("Pemain atau definisi properti tidak ditemukan.");
+      }
+      const currentPropertyState = state.propertyStates[definition.id];
+      if (currentPropertyState && currentPropertyState.owner.kind !== "unowned") {
+        throw new Error("Properti sudah dimiliki.");
+      }
+      const txResult = applyFinancialTransaction(state, {
+        id: `buy-${state.revision}-${definition.id}`,
+        payerId: player.id,
+        payeeId: "state",
+        amount: definition.price,
+        reason: "buy_property",
+        source: action.id,
+      });
+      if (txResult.status !== "applied") {
+        throw new Error("Saldo pemain tidak mencukupi untuk membeli properti.");
+      }
+      const updatedState: GameState = {
+        ...txResult.state,
+        pendingDecision: null,
+        propertyStates: {
+          ...txResult.state.propertyStates,
+          [definition.id]: {
+            propertyId: definition.id,
+            owner: { kind: "player", playerId: player.id },
+            housingLevel: currentPropertyState?.housingLevel ?? 0,
+          },
+        },
+        phase: getPostDestinationPhase(txResult.state),
+      };
+      nextState = {
+        ...updatedState,
+        logs: [
+          ...updatedState.logs,
+          createLog(
+            updatedState,
+            `${player.name} membeli properti ${definition.name} seharga Rp${definition.price.toLocaleString("id-ID")}.`,
+          ),
+        ],
+      };
+      break;
+    }
+    case "SKIP_PROPERTY": {
+      requirePhase(state, "resolving_destination");
+      if (
+        !state.pendingDecision ||
+        state.pendingDecision.kind !== "buy_property" ||
+        state.pendingDecision.propertyId !== action.propertyId
+      ) {
+        throw new Error("Tidak ada keputusan pembelian properti yang cocok.");
+      }
+      const player = state.players.find(
+        (candidate) => candidate.id === state.pendingDecision?.actorId,
+      );
+      const definition = propertyById.get(action.propertyId);
+      const skippedState: GameState = {
+        ...state,
+        pendingDecision: null,
+        phase: getPostDestinationPhase(state),
+      };
+      nextState = {
+        ...skippedState,
+        logs: [
+          ...skippedState.logs,
+          createLog(
+            skippedState,
+            `${player?.name ?? "Pemain"} melewati pembelian ${definition?.name ?? action.propertyId}.`,
+          ),
+        ],
+      };
       break;
     }
     case "END_TURN":
@@ -544,7 +783,9 @@ export function applyRoll(
   });
   while (
     nextState.phase !== "awaiting_end_turn" &&
-    nextState.phase !== "finished"
+    nextState.phase !== "finished" &&
+    !nextState.pendingDecision &&
+    !nextState.pendingPayment
   ) {
     nextState = dispatchGameAction(nextState, {
       id: actionId(nextState, "advance"),

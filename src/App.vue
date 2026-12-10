@@ -12,8 +12,11 @@ const {
   currentPlayer,
   movementAnimation,
   isAnimatingMovement,
+  pendingPropertyOffer,
   startGame,
   throwDice,
+  buyPendingProperty,
+  skipPendingProperty,
   finishTurn,
   finishPrisonTurn,
 } = useGame();
@@ -48,6 +51,7 @@ const {
         <GameBoard
           :players="state.players"
           :movement-animation="movementAnimation"
+          :property-states="state.propertyStates"
         />
       </div>
 
@@ -61,6 +65,60 @@ const {
             :rolling="isAnimatingMovement"
             @roll="throwDice"
           />
+
+          <section
+            v-if="pendingPropertyOffer"
+            class="panel property-offer-panel"
+            aria-label="Opsi beli properti"
+          >
+            <div class="property-offer-header">
+              <span class="property-offer-kicker">Properti Tersedia</span>
+              <strong>{{ pendingPropertyOffer.property.name }}</strong>
+              <p>
+                Pulau {{ pendingPropertyOffer.property.island }} · Harga
+                <strong>
+                  Rp{{ pendingPropertyOffer.property.price.toLocaleString("id-ID") }}
+                </strong>
+              </p>
+            </div>
+
+            <dl class="property-offer-specs">
+              <div>
+                <dt>Sewa Lahan Kosong</dt>
+                <dd>
+                  Rp{{ pendingPropertyOffer.property.rent.empty.toLocaleString("id-ID") }}
+                </dd>
+              </div>
+              <div>
+                <dt>Sisa Kas</dt>
+                <dd>
+                  Rp{{
+                    (
+                      pendingPropertyOffer.actor.cash -
+                      pendingPropertyOffer.property.price
+                    ).toLocaleString("id-ID")
+                  }}
+                </dd>
+              </div>
+            </dl>
+
+            <div class="property-offer-actions">
+              <button
+                class="buy-property-button"
+                type="button"
+                @click="buyPendingProperty"
+              >
+                Beli Properti
+              </button>
+              <button
+                class="secondary-button skip-property-button"
+                type="button"
+                @click="skipPendingProperty"
+              >
+                Lewati
+              </button>
+            </div>
+          </section>
 
           <button
             v-if="state.phase === 'awaiting_end_turn'"

@@ -4,10 +4,10 @@ export const DEFAULT_HOP_DURATION_MS = 180;
 
 const PAWN_SLOT_OFFSETS = [
   { x: 0, y: 0 },
-  { x: -15, y: -11 },
-  { x: 15, y: -11 },
-  { x: -15, y: 11 },
-  { x: 15, y: 11 },
+  { x: -13, y: -9 },
+  { x: 13, y: -9 },
+  { x: -13, y: 9 },
+  { x: 13, y: 9 },
 ] as const;
 
 export interface PawnMovementAnimation {
@@ -64,10 +64,20 @@ export function createPawnMovementAnimation(
   };
 }
 
-export function getPawnSlotOffset(playerIndex: number) {
+export function getPawnSlotOffset(
+  playerIndex: number,
+  coOccupantCount = 1,
+  coOccupantIndex = 0,
+) {
   if (!Number.isInteger(playerIndex) || playerIndex < 0) {
     throw new Error("Indeks pemain tidak valid.");
   }
 
-  return PAWN_SLOT_OFFSETS[playerIndex % PAWN_SLOT_OFFSETS.length];
+  if (coOccupantCount <= 1) {
+    return { x: 0, y: 0 };
+  }
+
+  const slotIndex =
+    coOccupantIndex >= 0 ? coOccupantIndex + 1 : playerIndex + 1;
+  return PAWN_SLOT_OFFSETS[slotIndex % PAWN_SLOT_OFFSETS.length];
 }
