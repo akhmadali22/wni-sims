@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="landmark-beruang-madu" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <!-- Unified Board Game Palette & Controlled Gradients -->
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="grad-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+    <linearGradient id="grad-cream" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="65%" stop-color="#F5EFE0"/>
+      <stop offset="100%" stop-color="#E0D6C3"/>
+    </linearGradient>
+    <linearGradient id="grad-stone" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CFD8DC"/>
+      <stop offset="65%" stop-color="#B0BEC5"/>
+      <stop offset="100%" stop-color="#78909C"/>
+    </linearGradient>
+    <linearGradient id="grad-dark-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#455A64"/>
+      <stop offset="100%" stop-color="#263238"/>
+    </linearGradient>
+    <linearGradient id="grad-terracotta" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E64A19"/>
+      <stop offset="100%" stop-color="#BF360C"/>
+    </linearGradient>
+    <linearGradient id="grad-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#43A047"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </linearGradient>
+    <linearGradient id="grad-water" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#0288D1"/>
+    </linearGradient>
+    <linearGradient id="grad-wood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A1887F"/>
+      <stop offset="60%" stop-color="#795548"/>
+      <stop offset="100%" stop-color="#4E342E"/>
+    </linearGradient>
+    <linearGradient id="grad-silver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ECEFF1"/>
+      <stop offset="60%" stop-color="#CFD8DC"/>
+      <stop offset="100%" stop-color="#90A4AE"/>
+    </linearGradient>
+    <style>
+      .outline { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .outline-thin { stroke: #1E293B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .shade { fill: #0F172A; fill-opacity: 0.14; }
+      .highlight { fill: #FFFFFF; fill-opacity: 0.28; }
+      .title-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 800;
+        fill: #1E293B;
+        text-anchor: middle;
+        letter-spacing: 0.5px;
+      }
+      .sub-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        font-size: 13px;
+        fill: #475569;
+        text-anchor: middle;
+        letter-spacing: 1.5px;
+      }
+    </style>
+  </defs>
+
+  <!-- Ground Base Shadow / Plinth -->
+  <g id="beruang-madu-ground-base">
+    <ellipse cx="200" cy="468" rx="150" ry="16" fill="#1E293B" fill-opacity="0.16"/>
+    <rect x="44" y="458" width="312" height="12" rx="6" fill="url(#grad-stone)" class="outline"/>
+  </g>
+
+  <!-- Main Landmark Illustration (Occupies ~68% of canvas height: y=62 to y=462) -->
+  <g id="beruang-madu-main">
+    <!-- Pedestal -->
+    <rect x="116" y="426" width="168" height="32" rx="4" fill="url(#grad-stone)" class="outline"/>
+
+    <!-- Seated Sun Bear Body -->
+    <g id="beruang-body">
+      <!-- Hind Legs / Paws -->
+      <ellipse cx="144" cy="406" rx="28" ry="22" fill="#263238" class="outline"/>
+      <ellipse cx="256" cy="406" rx="28" ry="22" fill="#263238" class="outline"/>
+      <!-- Torso -->
+      <path d="M132 414 C124 335 142 252 200 252 C258 252 276 335 268 414 Z" fill="#1E293B" class="outline"/>
+      <!-- Iconic Golden Sun Crescent on Chest -->
+      <path d="M164 282 C164 338 236 338 236 282 C224 314 176 314 164 282 Z" fill="url(#grad-gold)" class="outline-thin"/>
+      <!-- Front Arms -->
+      <path d="M144 278 C126 320 132 378 158 394 C172 394 176 352 170 302" fill="#263238" class="outline"/>
+      <path d="M256 278 C274 320 268 378 242 394 C228 394 224 352 230 302" fill="#263238" class="outline"/>
+    </g>
+
+    <!-- Sun Bear Head -->
+    <g id="beruang-head">
+      <!-- Round Ears -->
+      <circle cx="142" cy="148" r="24" fill="#1E293B" class="outline"/>
+      <circle cx="142" cy="148" r="12" fill="#D7CCC8"/>
+      <circle cx="258" cy="148" r="24" fill="#1E293B" class="outline"/>
+      <circle cx="258" cy="148" r="12" fill="#D7CCC8"/>
+      <!-- Main Head -->
+      <ellipse cx="200" cy="196" rx="68" ry="60" fill="#1E293B" class="outline"/>
+      <!-- Pale Muzzle -->
+      <ellipse cx="200" cy="216" rx="34" ry="26" fill="url(#grad-cream)" class="outline-thin"/>
+      <!-- Nose & Smile -->
+      <ellipse cx="200" cy="205" rx="13" ry="9" fill="#0F172A"/>
+      <path d="M188 225 Q200 235 212 225" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+      <!-- Eyes -->
+      <circle cx="172" cy="184" r="6" fill="#FFFFFF"/>
+      <circle cx="173" cy="184" r="3" fill="#0F172A"/>
+      <circle cx="228" cy="184" r="6" fill="#FFFFFF"/>
+      <circle cx="227" cy="184" r="3" fill="#0F172A"/>
+    </g>
+  </g>
+</svg>

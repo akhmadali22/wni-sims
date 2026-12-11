@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="landmark-tugu-merah-putih" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <!-- Unified Board Game Palette & Controlled Gradients -->
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="grad-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+    <linearGradient id="grad-cream" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="65%" stop-color="#F5EFE0"/>
+      <stop offset="100%" stop-color="#E0D6C3"/>
+    </linearGradient>
+    <linearGradient id="grad-stone" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CFD8DC"/>
+      <stop offset="65%" stop-color="#B0BEC5"/>
+      <stop offset="100%" stop-color="#78909C"/>
+    </linearGradient>
+    <linearGradient id="grad-dark-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#455A64"/>
+      <stop offset="100%" stop-color="#263238"/>
+    </linearGradient>
+    <linearGradient id="grad-terracotta" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E64A19"/>
+      <stop offset="100%" stop-color="#BF360C"/>
+    </linearGradient>
+    <linearGradient id="grad-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#43A047"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </linearGradient>
+    <linearGradient id="grad-water" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#0288D1"/>
+    </linearGradient>
+    <linearGradient id="grad-wood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A1887F"/>
+      <stop offset="60%" stop-color="#795548"/>
+      <stop offset="100%" stop-color="#4E342E"/>
+    </linearGradient>
+    <linearGradient id="grad-silver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ECEFF1"/>
+      <stop offset="60%" stop-color="#CFD8DC"/>
+      <stop offset="100%" stop-color="#90A4AE"/>
+    </linearGradient>
+    <style>
+      .outline { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .outline-thin { stroke: #1E293B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .shade { fill: #0F172A; fill-opacity: 0.14; }
+      .highlight { fill: #FFFFFF; fill-opacity: 0.28; }
+      .title-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 800;
+        fill: #1E293B;
+        text-anchor: middle;
+        letter-spacing: 0.5px;
+      }
+      .sub-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        font-size: 13px;
+        fill: #475569;
+        text-anchor: middle;
+        letter-spacing: 1.5px;
+      }
+    </style>
+  </defs>
+
+  <!-- Ground Base Shadow / Plinth -->
+  <g id="tugu-merah-putih-ground-base">
+    <ellipse cx="200" cy="468" rx="150" ry="16" fill="#1E293B" fill-opacity="0.16"/>
+    <rect x="44" y="458" width="312" height="12" rx="6" fill="url(#grad-stone)" class="outline"/>
+  </g>
+
+  <!-- Main Landmark Illustration (Occupies ~68% of canvas height: y=62 to y=462) -->
+  <g id="tugu-merah-putih-main">
+    <!-- Circular Stepped Base -->
+    <rect x="84" y="424" width="232" height="34" rx="4" fill="url(#grad-stone)" class="outline"/>
+    <rect x="116" y="394" width="168" height="30" rx="3" fill="url(#grad-cream)" class="outline"/>
+
+    <!-- Twin White & Red Concrete Pylons -->
+    <polygon points="146,394 166,184 186,184 176,394" fill="url(#grad-cream)" class="outline"/>
+    <polygon points="254,394 234,184 214,184 224,394" fill="url(#grad-red)" class="outline"/>
+
+    <!-- Central Flagpole Spire -->
+    <rect x="194" y="72" width="12" height="322" rx="3" fill="url(#grad-silver)" class="outline"/>
+    <circle cx="200" cy="68" r="8" fill="url(#grad-gold)" class="outline"/>
+
+    <!-- Sculpted Waving Merah Putih Banner -->
+    <g id="merah-putih-flag">
+      <!-- Red Top Half -->
+      <path d="M206 86 Q254 74 298 92 Q324 102 344 90 L344 132 Q324 144 298 134 Q254 116 206 128 Z" fill="url(#grad-red)" class="outline"/>
+      <!-- White Bottom Half -->
+      <path d="M206 128 Q254 116 298 134 Q324 144 344 132 L344 174 Q324 186 298 176 Q254 158 206 170 Z" fill="url(#grad-cream)" class="outline"/>
+    </g>
+  </g>
+</svg>

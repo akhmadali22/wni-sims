@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="landmark-kuala-kencana" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <!-- Unified Board Game Palette & Controlled Gradients -->
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="grad-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+    <linearGradient id="grad-cream" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="65%" stop-color="#F5EFE0"/>
+      <stop offset="100%" stop-color="#E0D6C3"/>
+    </linearGradient>
+    <linearGradient id="grad-stone" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CFD8DC"/>
+      <stop offset="65%" stop-color="#B0BEC5"/>
+      <stop offset="100%" stop-color="#78909C"/>
+    </linearGradient>
+    <linearGradient id="grad-dark-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#455A64"/>
+      <stop offset="100%" stop-color="#263238"/>
+    </linearGradient>
+    <linearGradient id="grad-terracotta" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E64A19"/>
+      <stop offset="100%" stop-color="#BF360C"/>
+    </linearGradient>
+    <linearGradient id="grad-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#43A047"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </linearGradient>
+    <linearGradient id="grad-water" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#0288D1"/>
+    </linearGradient>
+    <linearGradient id="grad-wood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A1887F"/>
+      <stop offset="60%" stop-color="#795548"/>
+      <stop offset="100%" stop-color="#4E342E"/>
+    </linearGradient>
+    <linearGradient id="grad-silver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ECEFF1"/>
+      <stop offset="60%" stop-color="#CFD8DC"/>
+      <stop offset="100%" stop-color="#90A4AE"/>
+    </linearGradient>
+    <style>
+      .outline { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .outline-thin { stroke: #1E293B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .shade { fill: #0F172A; fill-opacity: 0.14; }
+      .highlight { fill: #FFFFFF; fill-opacity: 0.28; }
+      .title-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 800;
+        fill: #1E293B;
+        text-anchor: middle;
+        letter-spacing: 0.5px;
+      }
+      .sub-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        font-size: 13px;
+        fill: #475569;
+        text-anchor: middle;
+        letter-spacing: 1.5px;
+      }
+    </style>
+  </defs>
+
+  <!-- Ground Base Shadow / Plinth -->
+  <g id="kuala-kencana-ground-base">
+    <ellipse cx="200" cy="468" rx="150" ry="16" fill="#1E293B" fill-opacity="0.16"/>
+    <rect x="44" y="458" width="312" height="12" rx="6" fill="url(#grad-stone)" class="outline"/>
+  </g>
+
+  <!-- Main Landmark Illustration (Occupies ~68% of canvas height: y=62 to y=462) -->
+  <g id="kuala-kencana-main">
+    <!-- Lush Forest & Plaza Base -->
+    <rect x="74" y="424" width="252" height="34" rx="4" fill="url(#grad-emerald)" class="outline"/>
+    <rect x="114" y="394" width="172" height="30" rx="3" fill="url(#grad-stone)" class="outline"/>
+
+    <!-- Kamoro Totem & Cenderawasih Monument -->
+    <g id="kuala-kencana-monument">
+      <!-- Carved Wooden Totem Base -->
+      <rect x="176" y="232" width="48" height="162" rx="4" fill="url(#grad-wood)" class="outline"/>
+      <!-- Kamoro Geometric Relief Motifs -->
+      <polygon points="200,248 216,274 200,300 184,274" fill="url(#grad-gold)" class="outline-thin"/>
+      <polygon points="200,314 216,340 200,366 184,340" fill="url(#grad-red)" class="outline-thin"/>
+
+      <!-- Left & Right Ceremonial Shield Wings -->
+      <path d="M176 266 C132 258 106 286 112 332 C134 322 154 326 176 342 Z" fill="url(#grad-terracotta)" class="outline"/>
+      <path d="M224 266 C268 258 294 286 288 332 C266 322 246 326 224 342 Z" fill="url(#grad-terracotta)" class="outline"/>
+
+      <!-- Golden Bird of Paradise (Cenderawasih) Crest at Top -->
+      <circle cx="200" cy="186" r="46" fill="none" stroke="#FFCA28" stroke-width="5"/>
+      <path d="M152 178 C126 144 134 98 168 88 C158 118 166 146 188 168 Z" fill="url(#grad-gold)" class="outline"/>
+      <path d="M248 178 C274 144 266 98 232 88 C242 118 234 146 212 168 Z" fill="url(#grad-gold)" class="outline"/>
+      <path d="M188 196 Q200 144 212 196 L200 232 Z" fill="url(#grad-red)" class="outline"/>
+    </g>
+  </g>
+</svg>

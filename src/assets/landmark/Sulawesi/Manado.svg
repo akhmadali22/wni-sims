@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="landmark-monumen-yesus-memberkati" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <!-- Unified Board Game Palette & Controlled Gradients -->
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="grad-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+    <linearGradient id="grad-cream" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="65%" stop-color="#F5EFE0"/>
+      <stop offset="100%" stop-color="#E0D6C3"/>
+    </linearGradient>
+    <linearGradient id="grad-stone" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CFD8DC"/>
+      <stop offset="65%" stop-color="#B0BEC5"/>
+      <stop offset="100%" stop-color="#78909C"/>
+    </linearGradient>
+    <linearGradient id="grad-dark-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#455A64"/>
+      <stop offset="100%" stop-color="#263238"/>
+    </linearGradient>
+    <linearGradient id="grad-terracotta" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E64A19"/>
+      <stop offset="100%" stop-color="#BF360C"/>
+    </linearGradient>
+    <linearGradient id="grad-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#43A047"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </linearGradient>
+    <linearGradient id="grad-water" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#0288D1"/>
+    </linearGradient>
+    <linearGradient id="grad-wood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A1887F"/>
+      <stop offset="60%" stop-color="#795548"/>
+      <stop offset="100%" stop-color="#4E342E"/>
+    </linearGradient>
+    <linearGradient id="grad-silver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ECEFF1"/>
+      <stop offset="60%" stop-color="#CFD8DC"/>
+      <stop offset="100%" stop-color="#90A4AE"/>
+    </linearGradient>
+    <style>
+      .outline { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .outline-thin { stroke: #1E293B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .shade { fill: #0F172A; fill-opacity: 0.14; }
+      .highlight { fill: #FFFFFF; fill-opacity: 0.28; }
+      .title-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 800;
+        fill: #1E293B;
+        text-anchor: middle;
+        letter-spacing: 0.5px;
+      }
+      .sub-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        font-size: 13px;
+        fill: #475569;
+        text-anchor: middle;
+        letter-spacing: 1.5px;
+      }
+    </style>
+  </defs>
+
+  <!-- Ground Base Shadow / Plinth -->
+  <g id="monumen-yesus-memberkati-ground-base">
+    <ellipse cx="200" cy="468" rx="150" ry="16" fill="#1E293B" fill-opacity="0.16"/>
+    <rect x="44" y="458" width="312" height="12" rx="6" fill="url(#grad-stone)" class="outline"/>
+  </g>
+
+  <!-- Main Landmark Illustration (Occupies ~68% of canvas height: y=62 to y=462) -->
+  <g id="yesus-memberkati-main">
+    <!-- Hill & Pedestal -->
+    <path d="M74 458 Q200 412 326 458 Z" fill="url(#grad-emerald)" class="outline"/>
+    <polygon points="154,376 246,376 258,442 142,442" fill="url(#grad-stone)" class="outline"/>
+    <rect x="148" y="366" width="104" height="12" rx="2" fill="url(#grad-cream)" class="outline"/>
+
+    <!-- Outstretched Blessing Arms & Flowing Robe -->
+    <g id="yesus-statue">
+      <!-- Dynamic Sweeping Cloak / Robe -->
+      <path d="M176 154 L108 188 L114 206 L172 192 L156 366 L244 366 L228 192 L286 206 L292 188 L224 154 Z" fill="url(#grad-cream)" class="outline"/>
+      <!-- Shaded Drapery Folds -->
+      <path d="M200 162 L218 366 L244 366 L228 192 Z" class="shade"/>
+      <path d="M186 210 L178 366" class="outline-thin"/>
+      <path d="M212 204 L222 366" class="outline-thin"/>
+      <!-- Sash -->
+      <path d="M176 208 Q204 226 226 244" fill="none" stroke="#FFCA28" stroke-width="5"/>
+      <!-- Hands -->
+      <circle cx="106" cy="196" r="8" fill="#F5EFE0" class="outline-thin"/>
+      <circle cx="294" cy="196" r="8" fill="#F5EFE0" class="outline-thin"/>
+      <!-- Head & Halo -->
+      <circle cx="200" cy="126" r="24" fill="none" stroke="#FFCA28" stroke-width="3"/>
+      <ellipse cx="200" cy="128" rx="15" ry="19" fill="#F5EFE0" class="outline"/>
+      <path d="M185 124 Q200 106 215 124" fill="none" stroke="#5D4037" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

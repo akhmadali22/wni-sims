@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="landmark-jembatan-mahakam" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <!-- Unified Board Game Palette & Controlled Gradients -->
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="grad-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+    <linearGradient id="grad-cream" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="65%" stop-color="#F5EFE0"/>
+      <stop offset="100%" stop-color="#E0D6C3"/>
+    </linearGradient>
+    <linearGradient id="grad-stone" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CFD8DC"/>
+      <stop offset="65%" stop-color="#B0BEC5"/>
+      <stop offset="100%" stop-color="#78909C"/>
+    </linearGradient>
+    <linearGradient id="grad-dark-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#455A64"/>
+      <stop offset="100%" stop-color="#263238"/>
+    </linearGradient>
+    <linearGradient id="grad-terracotta" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E64A19"/>
+      <stop offset="100%" stop-color="#BF360C"/>
+    </linearGradient>
+    <linearGradient id="grad-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#43A047"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </linearGradient>
+    <linearGradient id="grad-water" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#0288D1"/>
+    </linearGradient>
+    <linearGradient id="grad-wood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A1887F"/>
+      <stop offset="60%" stop-color="#795548"/>
+      <stop offset="100%" stop-color="#4E342E"/>
+    </linearGradient>
+    <linearGradient id="grad-silver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ECEFF1"/>
+      <stop offset="60%" stop-color="#CFD8DC"/>
+      <stop offset="100%" stop-color="#90A4AE"/>
+    </linearGradient>
+    <style>
+      .outline { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .outline-thin { stroke: #1E293B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .shade { fill: #0F172A; fill-opacity: 0.14; }
+      .highlight { fill: #FFFFFF; fill-opacity: 0.28; }
+      .title-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 800;
+        fill: #1E293B;
+        text-anchor: middle;
+        letter-spacing: 0.5px;
+      }
+      .sub-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        font-size: 13px;
+        fill: #475569;
+        text-anchor: middle;
+        letter-spacing: 1.5px;
+      }
+    </style>
+  </defs>
+
+  <!-- Ground Base Shadow / Plinth -->
+  <g id="jembatan-mahakam-ground-base">
+    <ellipse cx="200" cy="468" rx="150" ry="16" fill="#1E293B" fill-opacity="0.16"/>
+    <rect x="44" y="458" width="312" height="12" rx="6" fill="url(#grad-stone)" class="outline"/>
+  </g>
+
+  <!-- Main Landmark Illustration (Occupies ~68% of canvas height: y=62 to y=462) -->
+  <g id="jembatan-mahakam-main">
+    <!-- Mahakam River -->
+    <rect x="50" y="396" width="300" height="62" rx="6" fill="url(#grad-water)" class="outline"/>
+    <path d="M72 418 Q110 410 148 418 T224 418 T300 418" fill="none" stroke="#E0F7FA" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M90 438 Q130 430 170 438 T250 438 T320 438" fill="none" stroke="#E0F7FA" stroke-width="2" stroke-linecap="round"/>
+
+    <!-- Concrete River Piers -->
+    <rect x="86" y="332" width="28" height="64" fill="url(#grad-stone)" class="outline"/>
+    <rect x="286" y="332" width="28" height="64" fill="url(#grad-stone)" class="outline"/>
+
+    <!-- Vertical Steel Hangers -->
+    <g id="mahakam-hangers" stroke="#475569" stroke-width="2.5">
+      <line x1="124" y1="274" x2="124" y2="324"/>
+      <line x1="148" y1="226" x2="148" y2="324"/>
+      <line x1="174" y1="196" x2="174" y2="324"/>
+      <line x1="200" y1="186" x2="200" y2="324"/>
+      <line x1="226" y1="196" x2="226" y2="324"/>
+      <line x1="252" y1="226" x2="252" y2="324"/>
+      <line x1="276" y1="274" x2="276" y2="324"/>
+    </g>
+
+    <!-- Main Yellow Steel Arch -->
+    <g id="mahakam-arch">
+      <path d="M96 324 C116 136 284 136 304 324 L286 324 C268 164 132 164 114 324 Z" fill="url(#grad-gold)" class="outline"/>
+      <!-- Top Cross Bracing -->
+      <rect x="164" y="182" width="72" height="8" rx="2" fill="url(#grad-red)" class="outline-thin"/>
+      <rect x="142" y="218" width="116" height="8" rx="2" fill="url(#grad-red)" class="outline-thin"/>
+    </g>
+
+    <!-- Bridge Roadway Deck -->
+    <rect x="52" y="320" width="296" height="16" rx="3" fill="url(#grad-cream)" class="outline"/>
+    <line x1="56" y1="328" x2="344" y2="328" stroke="#B71C1C" stroke-width="2" stroke-dasharray="10 6"/>
+  </g>
+</svg>
