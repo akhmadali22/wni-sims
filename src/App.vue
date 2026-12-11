@@ -46,6 +46,7 @@ const activeTurnPlayer = computed(() =>
 
 const activePropertyOffer = computed(() => {
   if (isMultiplayerPlaying.value) {
+    if (mp.isAnimatingMovement.value) return null;
     return mp.pendingPropertyOffer.value;
   }
   if (!pendingPropertyOffer.value) return null;
@@ -59,7 +60,11 @@ const isDiceDisabled = computed(() => {
   const gs = activeGameState.value;
   if (!gs || gs.phase !== "awaiting_roll") return true;
   if (isMultiplayerPlaying.value) {
-    return !mp.isMyTurn.value || mp.isGameActionPending.value;
+    return (
+      !mp.isMyTurn.value ||
+      mp.isGameActionPending.value ||
+      mp.isAnimatingMovement.value
+    );
   }
   return isAnimatingMovement.value;
 });
@@ -216,7 +221,9 @@ function backToModeSelect() {
       <div class="main-column">
         <GameBoard
           :players="activeGameState.players"
-          :movement-animation="isMultiplayerPlaying ? null : movementAnimation"
+          :movement-animation="
+            isMultiplayerPlaying ? mp.movementAnimation.value : movementAnimation
+          "
           :property-states="activeGameState.propertyStates"
         >
           <aside class="sidebar">
@@ -296,7 +303,8 @@ function backToModeSelect() {
                 :disabled="isDiceDisabled"
                 :rolling="
                   isMultiplayerPlaying
-                    ? mp.isGameActionPending.value
+                    ? mp.isGameActionPending.value ||
+                      mp.isAnimatingMovement.value
                     : isAnimatingMovement
                 "
                 @roll="handleRollDice"
@@ -379,12 +387,14 @@ function backToModeSelect() {
               <button
                 v-if="
                   activeGameState.phase === 'awaiting_end_turn' &&
-                  (!isMultiplayerPlaying || mp.isMyTurn.value)
+                  (!isMultiplayerPlaying ||
+                    (mp.isMyTurn.value && !mp.isAnimatingMovement.value))
                 "
                 class="end-turn-button"
                 type="button"
                 :disabled="
-                  isMultiplayerPlaying && mp.isGameActionPending.value
+                  isMultiplayerPlaying &&
+                  (mp.isGameActionPending.value || mp.isAnimatingMovement.value)
                 "
                 @click="handleFinishTurn"
               >

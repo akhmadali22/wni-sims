@@ -1,5 +1,12 @@
-import { computed, onScopeDispose, getCurrentScope, ref } from "vue";
+import { computed, getCurrentScope, nextTick, onScopeDispose, ref } from "vue";
 import type { Socket } from "socket.io-client";
+import {
+  buildMovementPath,
+  createPawnMovementAnimation,
+  DEFAULT_HOP_DURATION_MS,
+  type PawnMovementAnimation,
+} from "../animation/pawnMovement";
+import { board } from "../data/board";
 import { getPropertyDefinitionForTile } from "../engine/GameEngine";
 import {
   createLanSocket,
@@ -68,6 +75,13 @@ export function useMultiplayer() {
   const myEnginePlayerId = ref<PlayerId | null>(null);
   const activeRoomPlayerId = ref<string | null>(null);
   const isGameActionPending = ref<boolean>(false);
+
+  // State animasi loncat pion (pawn-hop) saat menerima pergerakan dadu di multiplayer
+  const movementAnimation = ref<PawnMovementAnimation | null>(null);
+  const isAnimatingMovement = computed(() => movementAnimation.value !== null);
+  let animationRunId = 0;
+  let animationTimer: ReturnType<typeof setTimeout> | null = null;
+  let resolveAnimationTimer: (() => void) | null = null;
 
   let socket: Socket | null = null;
 
@@ -158,7 +172,126 @@ export function useMultiplayer() {
     };
   });
 
+  function prefersReducedMotion(): boolean {
+    return (
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+    );
+  }
+
+  function delayAnimation(duration: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      resolveAnimationTimer = resolve;
+      animationTimer = setTimeout(() => {
+        animationTimer = null;
+        resolveAnimationTimer = null;
+        resolve();
+      }, duration);
+    });
+  }
+
+  function cancelMovementAnimation(): void {
+    animationRunId += 1;
+    if (animationTimer) {
+      clearTimeout(animationTimer);
+      animationTimer = null;
+    }
+    resolveAnimationTimer?.();
+    resolveAnimationTimer = null;
+    movementAnimation.value = null;
+  }
+
+  async function runMultiplayerPawnHop(
+    moverId: PlayerId,
+    startPosition: number,
+    steps: number,
+  ): Promise<void> {
+    cancelMovementAnimation();
+    if (steps <= 0 || prefersReducedMotion()) {
+      return;
+    }
+
+    const path = buildMovementPath(startPosition, steps, board.length);
+    const runId = ++animationRunId;
+    movementAnimation.value = createPawnMovementAnimation(
+      moverId,
+      path,
+      DEFAULT_HOP_DURATION_MS,
+    );
+
+    try {
+      await nextTick();
+      for (let step = 1; step < path.length; step += 1) {
+        if (runId !== animationRunId || !movementAnimation.value) {
+          return;
+        }
+        movementAnimation.value = {
+          ...movementAnimation.value,
+          currentTile: path[step],
+          currentStep: step,
+          isFinalHop: step === path.length - 1,
+        };
+        await delayAnimation(DEFAULT_HOP_DURATION_MS);
+      }
+    } finally {
+      if (runId === animationRunId) {
+        movementAnimation.value = null;
+      }
+    }
+  }
+
+  function applyIncomingGameState(
+    nextState: GameState,
+    nextActiveRoomPlayerId?: string | null,
+  ): void {
+    const prevState = gameState.value;
+    gameState.value = nextState;
+    if (nextActiveRoomPlayerId !== undefined) {
+      activeRoomPlayerId.value = nextActiveRoomPlayerId;
+    }
+
+    // Deteksi apakah pemain aktif baru saja melempar dadu & berpindah posisi
+    if (
+      prevState &&
+      nextState.revision > prevState.revision &&
+      nextState.dice !== null &&
+      prevState.phase === "awaiting_roll" &&
+      nextState.phase !== "awaiting_roll"
+    ) {
+      const mover = prevState.players[prevState.currentPlayerIndex];
+      const updatedMover = mover
+        ? nextState.players.find((p) => p.id === mover.id)
+        : null;
+      const steps = nextState.dice[0] + nextState.dice[1];
+      const expectedTarget = mover
+        ? (mover.position + steps) % board.length
+        : -1;
+
+      if (
+        mover &&
+        updatedMover &&
+        steps > 0 &&
+        updatedMover.position === expectedTarget
+      ) {
+        void runMultiplayerPawnHop(mover.id, mover.position, steps);
+        return;
+      }
+    }
+
+    // Hentikan animasi yang masih berjalan jika fase turn sudah berubah ke aksi berikutnya
+    if (
+      prevState &&
+      nextState.revision > prevState.revision &&
+      (nextState.currentPlayerIndex !== prevState.currentPlayerIndex ||
+        nextState.phase === "awaiting_roll" ||
+        nextState.phase === "finished")
+    ) {
+      cancelMovementAnimation();
+    }
+  }
+
   function clearGameState() {
+    cancelMovementAnimation();
     gameState.value = null;
     myEnginePlayerId.value = null;
     activeRoomPlayerId.value = null;
@@ -172,9 +305,8 @@ export function useMultiplayer() {
       "game:state",
     );
     if (res.ok) {
-      gameState.value = res.data.state;
+      applyIncomingGameState(res.data.state, res.data.activeRoomPlayerId);
       myEnginePlayerId.value = res.data.enginePlayerId;
-      activeRoomPlayerId.value = res.data.activeRoomPlayerId;
     }
   }
 
@@ -227,8 +359,7 @@ export function useMultiplayer() {
       if (currentRoom.value && payload.roomId !== currentRoom.value.id) {
         return;
       }
-      gameState.value = payload.state;
-      activeRoomPlayerId.value = payload.activeRoomPlayerId;
+      applyIncomingGameState(payload.state, payload.activeRoomPlayerId);
       if (!myEnginePlayerId.value) {
         void syncGameStateFromServer();
       }
@@ -238,6 +369,7 @@ export function useMultiplayer() {
       if (currentRoom.value && payload.roomId !== currentRoom.value.id) {
         return;
       }
+      cancelMovementAnimation();
       gameState.value = payload.state;
     });
   }
@@ -522,7 +654,7 @@ export function useMultiplayer() {
         actionError.value = res.error.message;
         return false;
       }
-      gameState.value = res.data.state;
+      applyIncomingGameState(res.data.state);
       return true;
     } finally {
       isGameActionPending.value = false;
@@ -565,6 +697,7 @@ export function useMultiplayer() {
 
   if (getCurrentScope()) {
     onScopeDispose(() => {
+      cancelMovementAnimation();
       if (socket) {
         socket.removeAllListeners();
         socket.disconnect();
@@ -587,6 +720,8 @@ export function useMultiplayer() {
     canStartGame,
     startDisabledReason,
     gameState,
+    movementAnimation,
+    isAnimatingMovement,
     myEnginePlayerId: resolvedMyEnginePlayerId,
     activeEnginePlayer,
     isMyTurn,

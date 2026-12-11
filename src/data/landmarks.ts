@@ -8,7 +8,6 @@ export interface LandmarkVectorAsset {
 
 function loadLandmarkRawModules(): Record<string, string> {
   try {
-    // @ts-expect-error import.meta.glob disediakan oleh bundler Vite; fallback ke {} di Node.js murni
     return import.meta.glob<string>("../assets/landmark/*/*.svg", {
       eager: true,
       query: "?raw",
