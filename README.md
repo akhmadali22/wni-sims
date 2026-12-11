@@ -1,5 +1,131 @@
-# Vue 3 + TypeScript + Vite
+# WNI Simulator (`wni-sims`)
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+**WNI Simulator** adalah permainan papan simulasi survival ekonomi berbasis Vue 3 + TypeScript + Vite di sisi klien dengan arsitektur *server-authoritative* Node.js + Socket.IO untuk mode jaringan lokal (`LAN`). Papan permainan menggunakan tata letak melingkar pentagon **45 petak** (`index 0..44`) yang merepresentasikan lima pulau besar Indonesia (**Sumatra**, **Kalimantan**, **Sulawesi**, **Papua**, dan **Jawa**) beserta petak sudut, petak khusus, dan properti kota.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+> **Status Dokumen:** Reconciled for `BASE-02` against repository baseline `8dcaf97ba303557bc67a9fb73fc1b6f962211c8d`. Beberapa aturan permainan (`PENDING_RULEBOOK`) dan dataset properti (`verified: false`) masih bersifat sementara/belum terverifikasi terhadap rulebook resmi.
+
+---
+
+## Ringkasan Proyek & Mode Permainan
+
+* **Konsep Permainan:** Pemain memulai permainan dengan modal awal default (`Rp10.000.000` di `src/config/game.ts`), bergerak mengelilingi jalur 45 petak, berinteraksi dengan petak properti maupun petak non-properti, mencatat transaksi keuangan (`applyFinancialTransaction`), dan memantau riwayat kejadian (`GameLog.vue`).
+* **Single-Player / Lokal:** Diorkestrasi oleh `src/composables/useGame.ts` dan `src/engine/GameEngine.ts` untuk permainan lokal (`2–5` pemain) langsung di browser tanpa server jaringan.
+* **Multiplayer LAN:** Menggunakan backend terpisah di `server/` (`Node.js` + `Express` + `Socket.IO`) dengan otoritas state di server (`RoomService` & `GameService`). Klien terhubung ke jaringan Wi-Fi/LAN yang sama melalui `src/services/socketClient.ts` dan `src/composables/useMultiplayer.ts` serta antarmuka `src/components/MultiplayerLobby.vue`. Detail dan batasannya dicatat di [Arsitektur Multiplayer LAN](docs/multiplayer-architecture.md).
+* **Status Implementasi Saat Ini:**
+  * `IMPLEMENTED`: Fondasi `GameEngine.ts`, papan 45 petak (`src/data/board.ts`), alur Single-Player (`useGame.ts`), rendering 3D berbasis Three.js (`src/three/`, `useGameBoard3D.ts`, `GameBoard.vue`), animasi loncat pion (`src/animation/pawnMovement.ts`), serta backend & klien Multiplayer LAN (`server/src/`, `useMultiplayer.ts`, `MultiplayerLobby.vue`).
+  * `PARTIALLY_IMPLEMENTED`: Resolusi penuh kartu Musibah/Takdir, mekanik keluar penjara, dan aturan deklarasi/likuidasi kebangkrutan.
+  * `PROVISIONAL`: Dataset properti (`verified: false` di `src/data/properties.ts` dan `src/data/properties-data.json`) serta transkripsi tata letak papan (`verified: false` pada petak non-sudut di `src/data/board.ts`).
+  * `PENDING_RULEBOOK`: Sejumlah detail aturan inti pada [Gameplay Foundation](docs/gameplay-foundation.md).
+  * `NOT_VERIFIED`: Pengujian runtime server/LAN menyeluruh dan inspeksi visual browser pada sesi dokumentasi `BASE-02`.
+
+---
+
+## Teknologi & Dependensi
+
+Berdasarkan `package.json` (root) dan `server/package.json`:
+
+* **Frontend (`package.json`):**
+  * `vue`: `^3.5.44`
+  * `three`: `^0.187.0`
+  * `socket.io-client`: `^4.8.4`
+  * `typescript`: `~6.0.3`
+  * `vite`: `^8.3.4`
+  * `vitest`: `^5.0.5`
+  * `vue-tsc`: `^3.3.13`
+  * `@types/three`: `^0.187.0`, `@vitejs/plugin-vue`: `^6.0.10`, `@vue/tsconfig`: `^0.9.1`, `@types/node`: `^24.19.2`
+* **Backend (`server/package.json`):**
+  * `express`: `^5.1.0`
+  * `socket.io`: `^4.8.1`
+  * `cors`: `^2.8.5`
+  * `typescript`: `~6.0.3`
+  * `tsx`: `^4.19.4`
+  * `vitest`: `^5.0.5`
+  * `@types/node`: `^24.19.2`, `@types/express`: `^5.0.0`, `@types/cors`: `^2.8.17`, `socket.io-client`: `^4.8.1`
+
+---
+
+## Struktur Direktori
+
+* `src/`: Kode sumber frontend Vue 3 + TypeScript.
+  * `src/main.ts` & `src/App.vue`: *Entry point* aplikasi dan pemilihan mode (`select`, `single`, `multiplayer`) serta layar permainan aktif.
+  * `src/components/`: Komponen UI (`GameSetup.vue`, `MultiplayerLobby.vue`, `GameBoard.vue`, `PlayerPanel.vue`, `DiceRoller.vue`, `GameLog.vue`, `TileInspector.vue`, `CardDialog.vue`, serta file cadangan `.backup-*`/`.before-restore-*`).
+  * `src/composables/`: *Composable* reaktif (`useGame.ts`, `useMultiplayer.ts`, `useGameBoard3D.ts`) dan pengujian di `src/composables/__tests__/`.
+  * `src/engine/`: Mesin state permainan (`GameEngine.ts`) dan pengujian unit di `src/engine/__tests__/`.
+  * `src/data/`: Konfigurasi/data papan (`board.ts`), properti (`properties.ts`, `properties-data.json`), landmark (`landmarks.ts`), inspeksi petak (`tileDetails.ts`), kartu Takdir/Musibah (`destiny-cards.*`, `disaster-cards.*`, `card-schema.ts`), dan pengujian di `src/data/__tests__/`.
+  * `src/animation/`: Jalur pergerakan pion dan *slot* offset (`pawnMovement.ts`) serta pengujian di `src/animation/__tests__/`.
+  * `src/three/`: Modul Three.js (`WniBoard3D.ts`, `BoardGeometry.ts`, `BoardMaterials.ts`, `BoardObjects.ts`, `BoardCamera.ts`, `BoardInteraction.ts`, `boardConfig.ts`).
+  * `src/services/` & `src/types/`: Klien Socket.IO (`socketClient.ts`) dan definisi tipe (`game.ts`, `multiplayer.ts`).
+  * `src/assets/`: Aset gambar dan vektor landmark.
+* `server/`: Backend Multiplayer LAN (`Node.js` + `Express` + `Socket.IO`).
+  * `server/src/index.ts`: *Entry point* HTTP + Socket.IO server (`0.0.0.0:3001` secara default), `/health`, dan `/api/rooms`.
+  * `server/src/services/`: `room.service.ts` dan `game.service.ts`.
+  * `server/src/socket/`: `room.socket.ts` dan `game.socket.ts`.
+  * `server/src/types/room.ts`: Tipe data room, pemain, dan respons *acknowledgment*.
+  * `server/src/__tests__/`: Pengujian integrasi Socket.IO (`room.socket.test.ts`, `game.socket.test.ts`).
+* `docs/`: Dokumentasi proyek dan arsitektur (`gameplay-foundation.md`, `architecture-overview.md`, `threejs-architecture.md`, `multiplayer-architecture.md`, `backup-inventory.md`).
+* `design_asset/`: Referensi desain prototipe 3D (`wni-simulator-3d_v1_0_0.html`).
+* `public/`: Aset statis publik (`favicon.svg`, `icons.svg`).
+
+*(Catatan: Direktori `.backup/` dan `backups/` juga terdapat di root repository; lihat [Inventaris Backup & Arsip](docs/backup-inventory.md).)*
+
+---
+
+## Prasyarat Pengembangan
+
+* **Node.js & npm:** Tersedia di lingkungan pengembangan lokal untuk menjalankan skrip pada `package.json` (root) dan `server/package.json`. Versi eksak runtime tidak dikunci dalam berkas konfigurasi repositori selain `@types/node` (`^24.19.2`) di *devDependencies*.
+* **Dependensi Terinstal:** Jalankan `npm install` di direktori root dan `npm install` di direktori `server/` sebelum menjalankan skrip pengembangan, build, atau pengujian.
+* **Variabel Lingkungan Opsional (`server/src/index.ts`):** `PORT` (default `3001`) dan `HOST` (default `"0.0.0.0"`).
+
+---
+
+## Perintah Pengembangan
+
+### Frontend (Root `/opt/KERJAAN/GPT/wni-sims`)
+
+| Perintah | Deskripsi (`package.json`) |
+| :--- | :--- |
+| `npm run dev` | Menjalankan server pengembangan Vite (`vite`). |
+| `npm run build` | Menjalankan type-check Vue/TS lalu build produksi (`vue-tsc -b && vite build`). |
+| `npm run test` | Menjalankan pengujian Vitest sekali jalan (`vitest run`). |
+| `npm run preview` | Menjalankan pratinjau hasil build Vite (`vite preview`). |
+
+### Backend (`server/`)
+
+| Perintah | Deskripsi (`server/package.json`) |
+| :--- | :--- |
+| `npm run dev` | Menjalankan server backend dalam mode watch (`tsx watch src/index.ts`). |
+| `npm run typecheck` | Memeriksa tipe TypeScript backend (`tsc -p tsconfig.json --noEmit`). |
+| `npm run build` | Mengompilasi TypeScript backend ke `server/dist/` (`tsc -p tsconfig.json`). |
+| `npm run start` | Menjalankan hasil kompilasi server (`node dist/server/src/index.js`). |
+| `npm run test` | Menjalankan pengujian Vitest backend (`vitest run src/__tests__`). |
+
+---
+
+## Pengujian & Build
+
+* **Frontend Unit Tests (`npm run test` / `npx vitest run`):** Terkonfigurasi di `vite.config.ts` (`environment: "node"`, `include: ["src/**/*.test.ts"]`). Pada verifikasi baseline `8dcaf97`, `npx vitest run` lulus `7` file test (`51` test).
+* **Backend Socket Tests (`cd server && npm test`):** Terkonfigurasi di `server/package.json` (`vitest run src/__tests__`) mencakup `server/src/__tests__/room.socket.test.ts` dan `server/src/__tests__/game.socket.test.ts`.
+* **Frontend Production Build (`npm run build`):** Menjalankan `vue-tsc -b && vite build`. Pada verifikasi baseline `8dcaf97`, perintah ini lulus (`exit_code: 0`) dan menghasilkan artefak di `dist/`.
+* **Backend Typecheck & Build (`cd server && npm run typecheck && npm run build`):** Perintah tersedia di `server/package.json`; belum dijalankan ulang dalam sesi dokumentasi `BASE-02`.
+
+> **Catatan Status:** Kelulusan build atau unit test yang dicatat pada baseline `8dcaf97` tidak menjamin hasil pada perubahan kode di masa depan tanpa menjalankan ulang perintah terkait.
+
+---
+
+## Ringkasan Arsitektur
+
+Aplikasi memisahkan logika aturan domain, data statis, rendering 3D/UI, dan komunikasi jaringan real-time. Untuk rincian lengkap setiap lapisan, lihat dokumen terkait:
+
+* [Arsitektur Gambaran Umum](docs/architecture-overview.md) — *Entry point*, *composable*, aliran data *Single-Player* dan *Multiplayer LAN*, serta tanggung jawab komponen UI.
+* [Gameplay Foundation](docs/gameplay-foundation.md) — Kontrak `GameEngine.ts`, fase permainan, transaksi, data papan/properti/kartu, serta batas `PENDING_RULEBOOK`.
+* [Arsitektur Three.js](docs/threejs-architecture.md) — Orkestrasi `WniBoard3D`, geometri pentagon 45 petak, landmark, kamera, *raycasting*, dan pembersihan *resource*.
+* [Arsitektur Multiplayer LAN](docs/multiplayer-architecture.md) — Server Express + Socket.IO, `RoomService`, `GameService`, pemetaan sesi, dan batasan *disconnect/reconnect*.
+
+---
+
+## Keterbatasan & Catatan Diketahui
+
+* **Data Properti & Papan Sementara (`PROVISIONAL`):** `properties.ts` menandai seluruh entri properti dengan `verified: false`, dan `board.ts` menandai petak sisi/non-sudut dengan `verified: false` sampai verifikasi aturan/sumber resmi dilakukan.
+* **Aturan Belum Lengkap (`PENDING_RULEBOOK`):** Efek penuh kartu Takdir/Musibah, mekanik keluar dari penjara, dan aturan kebangkrutan penuh belum sepenuhnya aktif di `GameEngine.ts` (lihat [Gameplay Foundation](docs/gameplay-foundation.md)).
+* **Peringatan Ukuran Chunk Build:** `vite build` pada baseline `8dcaf97` menampilkan peringatan bahwa bundle JS (`dist/assets/index-*.js`, ~886,24 kB sebelum gzip) melebihi ambang 500 kB.
+* **Batas Verifikasi Runtime & Browser (`NOT_VERIFIED`):** `BASE-02` berfokus pada dokumentasi dan validasi statis/referensi; pengujian runtime LAN lintas perangkat, inspeksi visual WebGL di browser, dan *benchmark* performa tidak dijalankan sebagai bukti kelulusan pada tugas ini.

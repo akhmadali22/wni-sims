@@ -1,126 +1,99 @@
 # WNI SIMS Gameplay Foundation
 
-Dokumen ini mencatat kontrak runtime yang sudah diterapkan dan batas aturan yang
-belum boleh diimplementasikan tanpa rulebook.
+Dokumen ini merekonsiliasi kontrak runtime yang ada pada kode sumber (`src/engine/GameEngine.ts`, `src/types/game.ts`, `src/config/game.ts`, dan `src/data/`) dengan status verifikasi aturan dan data pada repository `8dcaf97ba303557bc67a9fb73fc1b6f962211c8d`.
 
-## Status verifikasi
+## Label Status Verifikasi & Implementasi
 
-- `SOURCE_CONFIRMED`: terbukti ada pada source dan test saat ini.
-- `DATA_AVAILABLE`: data sumber tersedia di repository.
-- `SCHEMA_VALIDATED`: bentuk data lolos adapter dan runtime validation.
-- `REFERENCE_CONFIRMED`: aturan dinyatakan dalam referensi gameplay proyek.
-- `PENDING_RULEBOOK`: isi atau detail aturan belum dikonfirmasi dari rulebook asli.
+* `IMPLEMENTED`: Terdapat pada kode sumber aktif dan tercakup dalam alur atau unit test yang ada.
+* `PARTIALLY_IMPLEMENTED`: Kerangka atau sebagian perilaku tersedia di kode, tetapi belum lengkap atau belum seluruhnya aktif.
+* `PROVISIONAL`: Data atau tata letak tersedia di repository namun ditandai `verified: false` atau masih menyimulasikan nilai sementara.
+* `PENDING_RULEBOOK`: Aturan atau detail mekanik belum dikonfirmasi dari spesifikasi/rulebook resmi.
+* `NOT_VERIFIED`: Tidak diuji ulang secara langsung pada sesi `BASE-02`.
 
-`SCHEMA_VALIDATED` tidak berarti `REFERENCE_CONFIRMED`.
+> **Aturan Kontrak:** Implementasi kode saat ini (`GameEngine.ts` dan modul data) bukan berarti seluruh mekanik sudah berstatus `REFERENCE_CONFIRMED`. Seluruh flag `verified: false` dan status `PENDING_RULEBOOK` dipertahankan hingga ada bukti sumber resmi yang terverifikasi.
 
-## Board provisional
+---
 
-Board tetap satu jalur melingkar dengan 45 petak ber-index `0..44`. Urutan canonical:
+## Papan 45 Petak & Data Properti
 
-| Index | Definisi source | Wilayah/sisi | Source | Rulebook |
-|---|---|---|---|---|
-| 0 | Start | corner vertex 2 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
-| 1–8 | Sumatra 1–8 (`unknown`) | Sumatra/side 2 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
-| 9 | Penjara | corner vertex 3 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
-| 10–17 | Kalimantan 1–8 (`unknown`) | Kalimantan/side 3 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
-| 18 | Pajak Tahunan | corner vertex 4 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
-| 19–26 | Sulawesi 1–8 (`unknown`) | Sulawesi/side 4 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
-| 27 | Pengadilan | corner vertex 0 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
-| 28–35 | Papua 1–8 (`unknown`) | Papua/side 0 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
-| 36 | Parkiran Pungli | corner vertex 1 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
-| 37–44 | Jawa 1–8 (`unknown`) | Jawa/side 1 | `SOURCE_CONFIRMED` | `PENDING_RULEBOOK` |
+### Papan (`src/data/board.ts`)
 
-Target 25 property tersedia sebagai arah produk, tetapi lokasi, harga, rent, dan
-housing cost tetap `PENDING_RULEBOOK`. Geometry SVG bukan penyimpan runtime state.
+Papan berbentuk jalur melingkar pentagon dengan **45 petak** (`index 0..44`, `PROVISIONAL_BOARD_SIZE = 45`): 5 petak sudut (`CORNERS`, ditandai `verified: true`) dan 40 petak sisi (`8` petak per sisi pada 5 pulau, ditandai `verified: false` pada entri `BoardTile` non-sudut):
 
-## Runtime state
+| Index | Definisi di `src/data/board.ts` | Sisi / Pulau | Status Data (`verified`) |
+| :--- | :--- | :--- | :--- |
+| `0` | `Start` (`type: "start"`, sudut vertex `2`) | `side: -1` (awal jalur) | `verified: true` (`PROVISIONAL` urutan/aturan penuh) |
+| `1..8` | 8 petak sisi Sumatra (properti kota, `Tol`, `Takdir`, `Tilang`) | Sumatra (`side: 2`) | `verified: false` (`PROVISIONAL`) |
+| `9` | `Penjara` (`type: "jail"`, sudut vertex `3`) | `side: -1` | `verified: true` |
+| `10..17` | 8 petak sisi Kalimantan (properti kota, `Takdir`, `Musibah`, `Tol`) | Kalimantan (`side: 3`) | `verified: false` (`PROVISIONAL`) |
+| `18` | `Pajak Tahunan` (`type: "tax"`, sudut vertex `4`) | `side: -1` | `verified: true` |
+| `19..26` | 8 petak sisi Sulawesi (properti kota, `Musibah`, `Tol`, `Takdir`) | Sulawesi (`side: 4`) | `verified: false` (`PROVISIONAL`) |
+| `27` | `Pengadilan` (`type: "court"`, sudut vertex `0`) | `side: -1` | `verified: true` |
+| `28..35` | 8 petak sisi Papua (properti kota, `Takdir`, `Tol`, `Musibah`) | Papua (`side: 0`) | `verified: false` (`PROVISIONAL`) |
+| `36` | `Parkiran Pungli` (`type: "pungli"`, sudut vertex `1`) | `side: -1` | `verified: true` |
+| `37..44` | 8 petak sisi Jawa (properti kota, `Musibah`, `Takdir`) | Jawa (`side: 1`) | `verified: false` (`PROVISIONAL`) |
 
-`GameState` bersifat serializable dan memiliki schema version serta revision. State
-memuat pemain, negara dengan ID stabil `state`, property runtime, transaksi, pending
-movement/decision/payment, deck draw/discard, processed action IDs, winner, dan end
-reason.
+### Inisialisasi & Kepemilikan Properti (`src/data/properties.ts`, `src/data/properties-data.json`, `GameEngine.ts`)
 
-Static board definition tetap terpisah dari dynamic `PropertyState`. Ownership hanya
-disimpan pada:
+* **Berbeda dari catatan awal dokumen lama:** `src/data/properties.ts` memuat 25 definisi properti kota yang diadaptasi dari `src/data/properties-data.json` (`price`, `buildingCost.subsidy`, `buildingCost.okb`, `rent.empty`, `rent.subsidy1`, `rent.subsidy2`, `rent.okb`) dengan `verified: false` (`PROVISIONAL`).
+* **Inisialisasi `propertyStates`:** `createInitialState()` memanggil `createInitialPropertyStates()` yang menginisialisasi entri `PropertyState` untuk setiap properti pada `properties` dengan `owner: { kind: "unowned" }` dan `housingLevel: 0` (`IMPLEMENTED` di kode; nilai properti berstatus `PROVISIONAL`).
+* **Kepemilikan Properti:** Kepemilikan runtime disimpan pada `GameState.propertyStates[propertyId].owner` dengan bentuk `{ kind: "unowned" } | { kind: "player", playerId } | { kind: "state" }`. `getPlayerPropertyIds(state, playerId)` menghitung aset pemain dari `propertyStates`, dan `Player` tidak menyimpan daftar mutable ID properti (`IMPLEMENTED`).
 
-```text
-PropertyState.owner =
-  | { kind: "unowned" }
-  | { kind: "player", playerId }
-  | { kind: "state" }
-```
+---
 
-Asset pemain dihitung dari `PropertyState`; `Player` tidak menyimpan salinan mutable
-property IDs. Karena definisi property masih kosong, initial `propertyStates` juga
-kosong sampai mapping rulebook tersedia.
+## State Runtime & Konfigurasi (`src/types/game.ts`, `src/config/game.ts`, `GameEngine.ts`)
 
-Player menyimpan cash, position, completed laps, status, prison counter, dan
-inventory. Status bankruptcy tersedia, tetapi aturan deklarasi, likuidasi, dan
-pengalihan asset tetap `PENDING_RULEBOOK`.
+* **Konfigurasi Pemain & Modal (`src/config/game.ts`):** `MIN_PLAYERS = 2`, `MAX_PLAYERS = 5`, `DEFAULT_INITIAL_CASH = 10_000_000`. Di `GameEngine.ts`, `START_SALARY = 1_000_000`.
+* **Struktur `GameState`:** Memiliki `schemaVersion: 1`, `revision`, `players`, `country: { id: "state", treasury: null }`, `propertyStates`, `currentPlayerIndex`, `turnNumber`, `dice`, `pendingMovement`, `pendingDecision`, `pendingPayment`, `transactions`, `decks`, `processedActionIds`, `logs`, `phase`, `winnerId`, dan `endReason` (`IMPLEMENTED`).
+* **ID Pemain:** `createInitialState()` membuat ID pemain deterministik (`player-1`, `player-2`, dst.), dengan `position: 0`, `completedLaps: 0`, `status: "active"`, `prison: { turnsRemaining: 0 }`, dan `inventory: []` (`IMPLEMENTED`).
 
-## Action dan resolution sequence
+---
 
-Semua action gameplay baru harus masuk melalui `dispatchGameAction`. Setiap action
-mempunyai ID, divalidasi terhadap phase, dan ID yang sudah diproses ditolak.
+## Alur Aksi, Resolusi Destinasi, Keputusan & Pembayaran
 
-Urutan runtime yang sudah tersedia:
+### Pemrosesan Aksi & Idempotensi
+
+* Seluruh aksi utama melewati `dispatchGameAction(state, action)` (`ROLL_DICE`, `RESOLVE_MOVEMENT`, `ADVANCE_RESOLUTION`, `END_TURN`, `END_PRISON_TURN`, `BUY_PROPERTY`, `SKIP_PROPERTY`, `TELEPORT_PLAYER`).
+* `action.id` yang sudah ada di `state.processedActionIds` ditolak; `revision` bertambah setiap aksi valid (`IMPLEMENTED`).
+* Jika `state.pendingDecision` aktif, `dispatchGameAction` hanya mengizinkan `BUY_PROPERTY` atau `SKIP_PROPERTY` (yang divalidasi harus cocok dengan `pendingDecision.kind === "buy_property"` dan `pendingDecision.propertyId`). Jika `state.pendingPayment` aktif, aksi lain pada `dispatchGameAction` ditolak (`IMPLEMENTED`).
+
+### Urutan Fase & Resolusi Destinasi
+
+Urutan fase pada `GameEngine.ts` mencakup:
 
 ```text
 awaiting_roll
-→ moving
-→ resolving_start
-→ resolving_housing
-→ resolving_destination
-→ resolving_doubles_destiny (hanya doubles)
-→ awaiting_end_turn
-→ checking_game_over
+  -> moving (RESOLVE_MOVEMENT)
+  -> resolving_start
+  -> resolving_housing
+  -> resolving_destination
+  -> resolving_doubles_destiny (jika dadu kembar: dice[0] === dice[1])
+  -> awaiting_end_turn
+  -> checking_game_over -> (rotasi giliran ke awaiting_roll / awaiting_prison_turn atau finished)
 ```
 
-Phase housing, destination, dan doubles saat ini maju tanpa efek karena mekaniknya
-belum dikonfirmasi. Compatibility wrapper P0 menjalankan phase tanpa input sampai
-`awaiting_end_turn` agar UI lama tetap berfungsi.
+* **Berbeda dari catatan awal dokumen lama:** `resolveDestinationTile()` pada fase `resolving_destination` **tidak** sekadar maju tanpa efek untuk properti:
+  1. Jika petak merujuk ke `PropertyDefinition` (via `getPropertyDefinitionForTile`) dengan `owner.kind === "unowned"`: bila `player.cash < definition.price`, log mencatat dana tidak mencukupi dan fase maju ke `getPostDestinationPhase(state)`; bila `player.cash >= definition.price`, engine menetapkan `state.pendingDecision` (`kind: "buy_property"`, `actorId: player.id`, `optionIds: ["buy", "skip"]`, `propertyId`, `tileIndex`, `price`) (`IMPLEMENTED`).
+  2. Keputusan `BUY_PROPERTY` memotong `definition.price` dari `player.id` ke `"state"` melalui `applyFinancialTransaction`, mengubah `owner` menjadi `{ kind: "player", playerId: player.id }`, dan melanjutkan fase. Keputusan `SKIP_PROPERTY` membersihkan `pendingDecision` tanpa membeli dan melanjutkan fase (`IMPLEMENTED`).
+  3. Jika petak properti dimiliki pemain lain (`owner.kind === "player"` dan `owner.playerId !== player.id`), engine menghitung sewa (`getPropertyRent`) dan memanggil `applyFinancialTransaction` (`reason: "property_rent"`). Jika dana kurang (`insufficient_funds`), `pendingPayment` diisi dengan `shortfall` dan fase tidak maju otomatis (`IMPLEMENTED`).
+* **Fase Lain (`resolving_start`, `resolving_housing`, `resolving_doubles_destiny`, `TELEPORT_PLAYER`):** Transisi fase dan pemindahan koordinat tersedia, namun efek khusus lanjutan untuk tiap petak/fase masih sebagian (`PARTIALLY_IMPLEMENTED` / `PENDING_RULEBOOK`).
 
-Aturan fondasi yang sudah diterapkan:
+### Pergantian Giliran & Dadu Kembar (*Doubles*)
 
-1. Salary dan completed lap hanya berasal dari traversal yang memenuhi syarat.
-2. Teleportasi toll tidak menghasilkan salary atau completed lap.
-3. Doubles tidak memberi extra turn dan phase Takdir berada setelah destination.
-4. Jailed player tetap masuk rotasi melalui `awaiting_prison_turn`.
-5. Hanya bankrupt player yang dilewati rotasi.
-6. Semua pemain bankrupt menghasilkan winner `state` dengan reason
-   `all_players_bankrupt`.
+* `END_TURN` dan `END_PRISON_TURN` mengarahkan fase ke `checking_game_over`, lalu `ADVANCE_RESOLUTION` memanggil `finishTurnRotation()` untuk memilih pemain non-`bankrupt` berikutnya (`IMPLEMENTED`).
+* Dadu kembar (`dice[0] === dice[1]`) tidak memberi giliran ekstra otomatis; `getPostDestinationPhase()` mengarah ke `resolving_doubles_destiny`, dan `ADVANCE_RESOLUTION` pada fase tersebut maju ke `awaiting_end_turn` (`IMPLEMENTED` sesuai kontrak saat ini; aturan penuh `PENDING_RULEBOOK`).
 
-Aturan keluar penjara dan mekanik bankruptcy belum diterapkan.
+### Transaksi Keuangan (`applyFinancialTransaction`)
 
-## Transaksi
+* Satu-satunya jalur mutasi saldo di `GameEngine.ts`. Memvalidasi `amount` bilangan bulat positif aman, `payerId !== payeeId`, dan keunikan `id` transaksi (`IMPLEMENTED`).
+* Jika saldo pembayar (selain `treasury === null`) kurang dari `amount`, saldo tidak dibuat negatif dan transaksi mengembalikan `status: "insufficient_funds"` dengan `pendingPayment` berisi `shortfall` (`IMPLEMENTED`).
+* `country.treasury` bernilai `null` pada state awal (`PROVISIONAL` / `PENDING_RULEBOOK` untuk kapasitas kas negara).
 
-`applyFinancialTransaction` adalah satu jalur perubahan saldo. Transaksi sukses
-mencatat ID, payer, payee, amount, reason, source, dan turn. Saldo pemain yang tidak
-mencukupi tidak menjadi negatif dan tidak otomatis membuat pemain bangkrut; state
-menghasilkan structured `pendingPayment` dengan shortfall.
+---
 
-Treasury negara saat ini `null`, yang secara eksplisit berarti belum diperlakukan
-sebagai saldo terbatas. Aturan kapasitas treasury tetap `PENDING_RULEBOOK`.
+## Kartu, Penjara, Kebangkrutan & Mode Permainan
 
-## Randomness dan determinisme
-
-Dice menerima random source yang dapat diinjeksi. Action ID disediakan caller,
-processed IDs disimpan di state, dan log ID diturunkan secara deterministik dari
-revision/state. Deck tersedia sebagai draw/discard IDs, tetapi shuffle, draw, dan
-reshuffle belum diaktifkan.
-
-## Data kartu
-
-- Musibah: 23 record, `DATA_AVAILABLE`, `SCHEMA_VALIDATED`, `PENDING_RULEBOOK`.
-- Takdir: 40 record, `DATA_AVAILABLE`, `SCHEMA_VALIDATED`, `PENDING_RULEBOOK`.
-
-Adapter menormalisasi numeric ID menjadi string, `name` menjadi `title`, severity
-`ringan/sedang/brutal` menjadi `light/medium/brutal`, dan recipient `negara` menjadi
-`state`. JSON sumber tidak diubah. Efek kartu tidak dijalankan oleh engine pada fase
-ini.
-
-## Local setup
-
-UI menyediakan setup 2–5 nama pemain. Nama wajib diisi, modal default
-Rp10.000.000, dan seluruh pemain mulai pada Start. Gameplay tetap local hot-seat;
-network/server-authoritative multiplayer belum diimplementasikan.
+* **Data Kartu (`src/data/card-schema.ts`, `src/data/destiny-cards.ts`, `src/data/disaster-cards.ts`):** Dataset Takdir (40 kartu) dan Musibah (23 kartu) lolos validasi skema (`DATA_AVAILABLE`, `SCHEMA_VALIDATED`, `PENDING_RULEBOOK`). Eksekusi efek kartu, pengocokan/penarikan dek (`state.decks`), dan inventaris kartu di engine belum dijalankan (`PARTIALLY_IMPLEMENTED` / `PENDING_RULEBOOK`).
+* **Penjara (`awaiting_prison_turn` & `END_PRISON_TURN`):** Pemain berstatus `"jailed"` masuk dalam rotasi melalui fase `awaiting_prison_turn` dan dapat mengakhiri giliran penjaranya via `END_PRISON_TURN` (`PARTIALLY_IMPLEMENTED`). Aturan pembebasan penjara (misalnya denda, dadu kembar, atau batas giliran) berstatus `PENDING_RULEBOOK`.
+* **Kebangkrutan:** Status `"bankrupt"` dilewati saat rotasi giliran (`nextEligiblePlayerIndex`), dan jika seluruh pemain `"bankrupt"`, permainan berakhir dengan `winnerId: "state"` dan `endReason: "all_players_bankrupt"` (`PARTIALLY_IMPLEMENTED`). Mekanik deklarasi kebangkrutan, likuidasi properti, dan penyelesaian `pendingPayment` berstatus `PENDING_RULEBOOK`.
+* **Single-Player vs Multiplayer LAN:** Mode Single-Player (`useGame.ts`) dan mode Multiplayer LAN (`server/src/services/game.service.ts` + `useMultiplayer.ts`) keduanya menggunakan `GameEngine.ts`; pada Multiplayer LAN, `GameService` menjalankan aksi dan menghasilkan dadu di sisi server (`IMPLEMENTED`, tidak diverifikasi ulang di `BASE-02`).
