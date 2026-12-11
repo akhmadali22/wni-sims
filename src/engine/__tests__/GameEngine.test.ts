@@ -9,6 +9,7 @@ import { board } from "../../data/board";
 import {
   applyRoll,
   createInitialState,
+  dispatchGameAction,
   endTurn,
   movePlayer,
   rollDie,
@@ -192,13 +193,25 @@ describe("GameEngine", () => {
       5_000_000,
     );
 
-    const playerOneTurn = endTurn(
-      applyRoll(state, [1, 2]),
-    );
+    let afterP1 = applyRoll(state, [1, 2]);
+    if (afterP1.pendingDecision?.kind === "buy_property" && afterP1.pendingDecision.propertyId) {
+      afterP1 = dispatchGameAction(afterP1, {
+        id: "skip-p1-decision",
+        type: "SKIP_PROPERTY",
+        propertyId: afterP1.pendingDecision.propertyId,
+      });
+    }
+    const playerOneTurn = endTurn(afterP1);
 
-    const playerTwoTurn = endTurn(
-      applyRoll(playerOneTurn, [2, 3]),
-    );
+    let afterP2 = applyRoll(playerOneTurn, [2, 3]);
+    if (afterP2.pendingDecision?.kind === "buy_property" && afterP2.pendingDecision.propertyId) {
+      afterP2 = dispatchGameAction(afterP2, {
+        id: "skip-p2-decision",
+        type: "SKIP_PROPERTY",
+        propertyId: afterP2.pendingDecision.propertyId,
+      });
+    }
+    const playerTwoTurn = endTurn(afterP2);
 
     expect(playerTwoTurn.currentPlayerIndex).toBe(0);
     expect(playerTwoTurn.turnNumber).toBe(2);
