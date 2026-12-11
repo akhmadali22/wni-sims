@@ -225,6 +225,7 @@ function backToModeSelect() {
             isMultiplayerPlaying ? mp.movementAnimation.value : movementAnimation
           "
           :property-states="activeGameState.propertyStates"
+          :active-player-id="activeTurnPlayer.id"
         >
           <aside class="sidebar">
             <!-- Status Room LAN saat bermain multiplayer -->

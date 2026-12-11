@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<title>WNI Simulator – Papan 3D</title>
+<meta name="claude:search" content="Papan permainan monopoli 3D berbentuk segi lima bertema lima pulau Indonesia (Sumatra, Jawa, Kalimantan, Sulawesi, Papua). Kamera bebas diputar, digeser, dan di-zoom, dengan preset tampilan atas, samping, isometrik, dan fokus per pulau. Mirip papan Monopoli berbentuk pentagon.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg1:#f4faf6;--bg2:#d6e8dd;--fg:#17382b;--panel:rgba(255,255,255,.88);--bd:#b3cfbf;--ac:#1d6b4a;--acfg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#1a2a23;--bg2:#0b1410;--fg:#e3f1e9;--panel:rgba(28,44,37,.9);--bd:#355445;--ac:#6fcf9f;--acfg:#0b1410;color-scheme:dark}}
+:root[data-theme="dark"]{--bg1:#1a2a23;--bg2:#0b1410;--fg:#e3f1e9;--panel:rgba(28,44,37,.9);--bd:#355445;--ac:#6fcf9f;--acfg:#0b1410;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(circle at 50% 40%,var(--bg1),var(--bg2));color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#v{position:absolute;inset:0;touch-action:none}
+#v canvas{display:block;width:100%;height:100%;cursor:grab}
+.box{position:absolute;background:var(--panel);border:1px solid var(--bd);border-radius:14px;backdrop-filter:blur(8px)}
+#hd{top:calc(10px + env(safe-area-inset-top,0px));left:10px;padding:8px 14px}
+#hd b{font-size:15px;letter-spacing:.3px}#hd small{display:block;opacity:.7;font-size:11px;margin-top:2px}
+#bar{bottom:calc(10px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);padding:8px;display:flex;flex-direction:column;gap:6px;max-width:calc(100% - 20px)}
+.row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}
+.row span{font-size:11px;opacity:.7;margin-right:2px}
+button{font:inherit;font-size:12.5px;color:var(--fg);background:transparent;border:1px solid var(--bd);border-radius:9px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--ac)}button.on{background:var(--ac);color:var(--acfg);border-color:var(--ac)}
+#tip{position:absolute;pointer-events:none;padding:5px 9px;font-size:12px;border-radius:8px;display:none;white-space:nowrap}
+#mode{top:calc(10px + env(safe-area-inset-top,0px));right:10px;padding:8px 12px;font-size:12px}
+</style></head><body>
+<div id="v"></div>
+<div id="hd" class="box"><b>WNI SIMULATOR 3D</b><small>Seret: putar · Shift/klik kanan/2 jari: geser · Scroll/cubit: zoom</small></div>
+<div id="mode" class="box">Tampilan: <b id="mn">Isometrik</b></div>
+<div id="tip" class="box"></div>
+<div id="bar" class="box">
+ <div class="row"><span>Tampilan</span>
+  <button data-p="top">Atas</button><button data-p="side">Samping</button><button data-p="iso">Isometrik</button><button data-p="low">Dramatis</button>
+  <button id="auto">Putar otomatis</button></div>
+ <div class="row"><span>Fokus</span>
+  <button data-i="2">Sumatra</button><button data-i="1">Jawa</button><button data-i="3">Kalimantan</button><button data-i="4">Sulawesi</button><button data-i="0">Papua</button></div>
+ <div class="row"><span>Kustom</span>
+  <button id="sv">Simpan view</button><button id="ld">Panggil view</button><button id="rs">Reset</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,PI=Math.PI,deg=d=>d*PI/180;
+const wrap=document.getElementById('v');
+const R=new T.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));wrap.appendChild(R.domElement);
+const S=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.1,300);
+S.add(new T.HemisphereLight(0xffffff,0x7a8f84,.95));
+const dl=new T.DirectionalLight(0xffffff,.75);dl.position.set(8,18,12);S.add(dl);
+
+const REG={Papua:['#3b73c4','#d3e2f7'],Jawa:['#d64545','#f9d6d6'],Sumatra:['#d4a62a','#fbf0c8'],Kalimantan:['#2e8b57','#d5ecdd'],Sulawesi:['#e8833a','#fde1cc']};
+const RN=['Papua','Jawa','Sumatra','Kalimantan','Sulawesi'];
+const SIDES={2:['P:Masjid Baiturrahman','P:Istana Maimun','L','P:Jam Gadang','P:Rumah Gadang','T','P:Jembatan Ampera','X'],
+3:['P:Rumah Betang','T','P:Gerbang Dayak','M','L','P:Gapura Banjar','P:Patung Beruang','P:Menara Pandang'],
+4:['P:Kapal Phinisi','M','L','P:Benteng Rotterdam','P:Tongkonan','T','P:Menara Masjid','P:Tugu Makassar'],
+0:['P:Tugu Jayapura','P:Jembatan Holtekamp','T','P:Gapura Cenderawasih','P:Tugu Salib','P:Tugu Mac Arthur','L','M'],
+1:['P:Monas','P:Gedung Sate','M','P:Candi Borobudur','T','P:Tugu Yogyakarta','M','P:Tugu Pahlawan']};
+const CORN={2:'Mulai',3:'Penjara',4:'Pajak Tahunan',0:'Pengadilan',1:'Parkiran Pungli'};
+const SPEC={T:['Takdir','#d3f0f0','✦'],M:['Musibah','#ffe3d0','!'],L:['Tol','#d6e4f8','↔'],X:['Tilang','#f8d5e2','■']};
+
+const Rc=9.2,SL=2*Rc*Math.sin(deg(36)),CS=2.1,TD=2.0,TH=.3,W=(SL-CS)/8;
+const vert=k=>{const a=deg(-90+72*k);return new T.Vector3(Rc*Math.cos(a),0,Rc*Math.sin(a))};
+
+// base
+const base=new T.Mesh(new T.CylinderGeometry(11,11.4,.6,5),new T.MeshStandardMaterial({color:0x1f5a41,roughness:.7}));
+base.position.y=-.3;base.rotation.y=PI;S.add(base);
+const plate=new T.Mesh(new T.CylinderGeometry(10.6,10.6,.06,5),new T.MeshStandardMaterial({color:0xe6f1ea,roughness:.9}));
+plate.position.y=.02;plate.rotation.y=PI;S.add(plate);
+
+function cv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]}
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function wtxt(x,t,cx,y,mw,lh){const ws=t.split(' ');let l='';const ls=[];ws.forEach(w=>{const n=l?l+' '+w:w;if(x.measureText(n).width>mw&&l){ls.push(l);l=w}else l=n});ls.push(l);ls.forEach((s,i)=>x.fillText(s,cx,y+i*lh))}
+function tex(c){const t=new T.CanvasTexture(c);t.anisotropy=8;return t}
+const FONT='"Segoe UI",system-ui,sans-serif';
+
+function propTex(name,reg){const[c,x]=cv(120,216);x.fillStyle=REG[reg][1];x.fillRect(0,0,120,216);
+ x.fillStyle=REG[reg][0];x.fillRect(0,186,120,30);x.fillStyle='#1b2b24';x.textAlign='center';x.font='bold 17px '+FONT;wtxt(x,name,60,26,106,19);return tex(c)}
+function specTex(k){const s=SPEC[k],[c,x]=cv(120,216);x.fillStyle=s[1];x.fillRect(0,0,120,216);x.fillStyle='#1b2b24';x.textAlign='center';
+ x.font='bold 19px '+FONT;x.fillText(s[0],60,34);x.font='bold 64px '+FONT;x.fillStyle='rgba(20,60,50,.55)';x.fillText(s[2],60,130);return tex(c)}
+function cornTex(n,name){const[c,x]=cv(256,256);x.fillStyle='#f3eed9';x.fillRect(0,0,256,256);x.fillStyle='#1d6b4a';x.textAlign='center';
+ x.font='bold 60px '+FONT;x.fillText(n,128,90);x.fillStyle='#1b2b24';x.font='bold 30px '+FONT;wtxt(x,name,128,150,230,34);return tex(c)}
+function mat(t,col){const sd=new T.MeshStandardMaterial({color:col,roughness:.6}),tp=new T.MeshStandardMaterial({map:t,roughness:.7});return[sd,sd,tp,sd,sd,sd]}
+
+function landmark(v,col){const g=new T.Group(),m=new T.MeshStandardMaterial({color:col,roughness:.5});const A=(geo,y)=>{const o=new T.Mesh(geo,m);o.position.y=y;g.add(o);return o};
+ if(v==0){A(new T.CylinderGeometry(.18,.28,.5,10),.25);A(new T.ConeGeometry(.2,.5,10),.75)}
+ else if(v==1){A(new T.BoxGeometry(.5,.45,.5),.22);A(new T.ConeGeometry(.42,.35,4),.62).rotation.y=PI/4}
+ else if(v==2){A(new T.CylinderGeometry(.28,.3,.4,12),.2);A(new T.SphereGeometry(.28,12,8,0,PI*2,0,PI/2),.4)}
+ else if(v==3){A(new T.BoxGeometry(.12,.55,.12),.27).position.x=-.24;A(new T.BoxGeometry(.12,.55,.12),.27).position.x=.24;A(new T.BoxGeometry(.6,.14,.16),.6)}
+ else{A(new T.CylinderGeometry(.08,.14,.8,8),.4);A(new T.SphereGeometry(.16,10,8),.88)}
+ return g}
+
+const tiles=[];let idx=0;
+function add(mesh,info){mesh.userData=info;tiles.push(mesh);S.add(mesh)}
+[2,3,4,0,1].forEach(k=>{
+ const V=vert(k),V2=vert((k+1)%5),d=V2.clone().sub(V).normalize(),am=deg(-90+72*k+36),o=new T.Vector3(Math.cos(am),0,Math.sin(am)),ry=Math.atan2(o.x,o.z),reg=RN[k];
+ idx++;
+ const cm=new T.Mesh(new T.BoxGeometry(CS,TH,CS),mat(cornTex(idx,CORN[k]),0xd9d2b4));
+ cm.position.copy(V).setY(TH/2);cm.rotation.y=deg(0)+Math.atan2(V.x,V.z);add(cm,{n:idx+'. '+CORN[k]});
+ if(k==2){[0x2d7be0,0xd64545,0xe8b82a,0x7a45c8].forEach((c,i)=>{const p=new T.Group(),pm=new T.MeshStandardMaterial({color:c});
+  const b=new T.Mesh(new T.CylinderGeometry(.14,.2,.3,14),pm);b.position.y=.15;const h=new T.Mesh(new T.SphereGeometry(.16,14,10),pm);h.position.y=.42;p.add(b,h);
+  p.position.set(V.x+(i%2-.5)*.6,TH,V.z+(Math.floor(i/2)-.5)*.6);S.add(p)})}
+ SIDES[k].forEach((s,i)=>{idx++;
+  const pos=V.clone().addScaledVector(d,CS/2+(i+.5)*W);let m,nm;
+  if(s[0]=='P'){nm=s.slice(2);m=new T.Mesh(new T.BoxGeometry(W-.1,TH,TD),mat(propTex(nm,reg),0xdfe8e2));
+   const lm=landmark((idx*7+k)%5,new T.Color(REG[reg][0]).lerp(new T.Color(0xffffff),.15).getHex());lm.position.set(pos.x,TH,pos.z);lm.position.addScaledVector(o,-.05);lm.rotation.y=ry;lm.scale.setScalar(.9);S.add(lm)}
+  else{nm=SPEC[s][0];m=new T.Mesh(new T.BoxGeometry(W-.1,TH,TD),mat(specTex(s),0xdfe8e2))}
+  m.position.copy(pos).setY(TH/2);m.rotation.y=ry;add(m,{n:idx+'. '+nm+(s[0]=='P'?' — '+reg:'')})});
+ // edge strip + label
+ const mid=V.clone().add(V2).multiplyScalar(.5),ap=Rc*Math.cos(deg(36));
+ const st=new T.Mesh(new T.BoxGeometry(SL+1,.4,.3),new T.MeshStandardMaterial({color:REG[reg][0]}));
+ st.position.copy(o).multiplyScalar(ap+TD/2+.3).setY(.2);st.rotation.y=ry;S.add(st);
+ const[lc,lx]=cv(512,128);lx.font='bold 64px '+FONT;lx.textAlign='center';lx.fillStyle=REG[reg][0];lx.fillText(reg.toUpperCase(),256,84);
+ const sp=new T.Sprite(new T.SpriteMaterial({map:tex(lc),transparent:true}));sp.scale.set(5,1.25,1);sp.position.copy(o).multiplyScalar(ap+TD/2+1.5).setY(.6);S.add(sp);
+});
+// center card
+{const[c,x]=cv(900,500);x.fillStyle='#ffffff';rr(x,0,0,900,500,50);x.fill();x.strokeStyle='#cfe3d7';x.lineWidth=6;x.stroke();x.textAlign='center';
+ x.fillStyle='#6b8579';x.font='600 26px '+FONT;x.fillText('S I M U L A S I   K E H I D U P A N',450,110);
+ x.fillStyle='#1d6b4a';x.font='bold 90px '+FONT;x.fillText('WNI SIMULATOR',450,235);
+ x.fillStyle='#cfe3d7';x.fillRect(220,275,460,5);x.fillStyle='#6b8579';x.font='28px '+FONT;x.fillText('Lima pulau, satu papan',450,350);x.fillText('Nasib ditentukan oleh permainan',450,400);
+ const m=new T.Mesh(new T.PlaneGeometry(8.6,4.78),new T.MeshStandardMaterial({map:tex(c)}));m.rotation.x=-PI/2;m.position.y=.07;S.add(m)}
+
+// camera
+const P0={th:PI/2+PI/4,ph:.95,r:30,x:0,z:0};
+const cur={...P0},goal={...P0};let saved=null,auto=false;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const PRE={top:{th:PI/2,ph:.001,r:30,x:0,z:0,n:'Atas'},side:{th:PI/2,ph:1.5,r:28,x:0,z:0,n:'Samping'},iso:{...P0,n:'Isometrik'},low:{th:PI/2-.6,ph:1.25,r:20,x:0,z:2,n:'Dramatis'}};
+const mn=document.getElementById('mn');
+function go(p,name){const dth=((p.th-cur.th+PI)%(2*PI)+3*PI)%(2*PI)-PI;Object.assign(goal,{th:cur.th+dth,ph:p.ph,r:p.r,x:p.x,z:p.z});mn.textContent=name;auto=false;btnAuto.classList.remove('on')}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(PRE[b.dataset.p],PRE[b.dataset.p].n));
+document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const k=+b.dataset.i,am=deg(-90+72*k+36);go({th:am,ph:1.0,r:15,x:Math.cos(am)*4,z:Math.sin(am)*4},'Fokus '+b.textContent)});
+const btnAuto=document.getElementById('auto');btnAuto.onclick=()=>{auto=!auto;btnAuto.classList.toggle('on',auto);mn.textContent=auto?'Putar otomatis':'Bebas'};
+document.getElementById('sv').onclick=()=>{saved={...goal};mn.textContent='View kustom tersimpan'};
+document.getElementById('ld').onclick=()=>{if(saved)go(saved,'View kustom');else mn.textContent='Belum ada view tersimpan'};
+document.getElementById('rs').onclick=()=>go(P0,'Isometrik');
+const free=()=>{mn.textContent='Bebas'};
+
+const el=R.domElement,Ptr=new Map();let lastD=0;
+const dist=()=>{const a=[...Ptr.values()];return Math.hypot(a[0].clientX-a[1].clientX,a[0].clientY-a[1].clientY)};
+function pan(dx,dy){const k=goal.r*.0016,rx=Math.sin(goal.th),rz=-Math.cos(goal.th),fx=-Math.cos(goal.th),fz=-Math.sin(goal.th);
+ goal.x=clamp(goal.x-rx*dx*k+fx*dy*k,-14,14);goal.z=clamp(goal.z-rz*dx*k+fz*dy*k,-14,14)}
+el.addEventListener('contextmenu',e=>e.preventDefault());
+el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);Ptr.set(e.pointerId,e);if(Ptr.size==2)lastD=dist();tip.style.display='none'});
+const up=e=>Ptr.delete(e.pointerId);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+el.addEventListener('pointermove',e=>{
+ if(!Ptr.has(e.pointerId)){hover(e);return}
+ const p=Ptr.get(e.pointerId),dx=e.clientX-p.clientX,dy=e.clientY-p.clientY;Ptr.set(e.pointerId,e);
+ if(Ptr.size==1){if(e.shiftKey||(e.buttons&2))pan(dx,dy);else{goal.th+=dx*.006;goal.ph=clamp(goal.ph-dy*.006,.001,1.55)}}
+ else if(Ptr.size==2){const d=dist();goal.r=clamp(goal.r*lastD/d,6,60);lastD=d;pan(dx/2,dy/2)}
+ auto=false;btnAuto.classList.remove('on');free()});
+el.addEventListener('wheel',e=>{e.preventDefault();goal.r=clamp(goal.r*(1+e.deltaY*.001),6,60);free()},{passive:false});
+
+const tip=document.getElementById('tip'),ray=new T.Raycaster(),mv=new T.Vector2();
+function hover(e){const b=el.getBoundingClientRect();mv.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(mv,cam);
+ const h=ray.intersectObjects(tiles)[0];if(h){tip.textContent=h.object.userData.n;tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}else tip.style.display='none'}
+
+function size(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(wrap);size();
+(function loop(){requestAnimationFrame(loop);
+ if(auto)goal.th+=.004;
+ for(const k of['th','ph','r','x','z'])cur[k]+=(goal[k]-cur[k])*.12;
+ cam.position.set(cur.x+cur.r*Math.sin(cur.ph)*Math.cos(cur.th),cur.r*Math.cos(cur.ph),cur.z+cur.r*Math.sin(cur.ph)*Math.sin(cur.th));
+ cam.lookAt(cur.x,0,cur.z);R.render(S,cam)})();
+</script></body></html>
