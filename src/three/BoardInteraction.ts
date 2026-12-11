@@ -24,6 +24,7 @@ export class BoardInteractionController {
   private propertyStates: Record<string, PropertyState> = {};
 
   private hoveredMesh: TileMesh | null = null;
+  private selectedMesh: TileMesh | null = null;
   private downPosition: { x: number; y: number } | null = null;
   private didDrag = false;
 
@@ -52,9 +53,29 @@ export class BoardInteractionController {
   syncGameContext(
     players: readonly Player[],
     propertyStates: Record<string, PropertyState> | undefined,
+    selectedTileIndex?: number | null,
   ): void {
     this.players = players;
     this.propertyStates = propertyStates ?? {};
+    this.setSelectedTileIndex(selectedTileIndex ?? null);
+  }
+
+  setSelectedTileIndex(tileIndex: number | null): void {
+    const nextMesh =
+      tileIndex === null
+        ? null
+        : (this.tileMeshes.find(
+            (mesh) => mesh.userData.tileIndex === tileIndex,
+          ) ?? null);
+
+    if (this.selectedMesh === nextMesh) {
+      return;
+    }
+
+    const prevSelected = this.selectedMesh;
+    this.selectedMesh = nextMesh;
+    this.applyMeshHighlight(prevSelected);
+    this.applyMeshHighlight(this.selectedMesh);
   }
 
   private raycastTile(clientX: number, clientY: number): TileMesh | null {
@@ -76,18 +97,37 @@ export class BoardInteractionController {
     return first.object as TileMesh;
   }
 
-  private setMeshHighlight(mesh: TileMesh | null, active: boolean): void {
+  private applyMeshHighlight(mesh: TileMesh | null): void {
     if (!mesh) return;
+    const isHovered = this.hoveredMesh === mesh;
+    const isSelected = this.selectedMesh === mesh;
+
+    // Bedakan secara jelas antara state terpilih (emissive hangat keemasan/hijau terang)
+    // dan state hover (emissive hijau giok) agar keduanya tidak saling menimpa.
+    let emissiveHex = 0x000000;
+    let intensity = 0;
+    if (isSelected && isHovered) {
+      emissiveHex = 0x2ea873;
+      intensity = 0.42;
+    } else if (isSelected) {
+      emissiveHex = 0xd98a1c;
+      intensity = 0.34;
+    } else if (isHovered) {
+      emissiveHex = 0x1d6b4a;
+      intensity = 0.24;
+    }
+
     for (const material of mesh.material) {
-      material.emissive.setHex(active ? 0x1d6b4a : 0x000000);
-      material.emissiveIntensity = active ? 0.26 : 0;
+      material.emissive.setHex(emissiveHex);
+      material.emissiveIntensity = intensity;
     }
   }
 
   private clearHover(): void {
     if (this.hoveredMesh) {
-      this.setMeshHighlight(this.hoveredMesh, false);
+      const prevHovered = this.hoveredMesh;
       this.hoveredMesh = null;
+      this.applyMeshHighlight(prevHovered);
     }
     this.onHoverChange(null);
   }
@@ -111,9 +151,10 @@ export class BoardInteractionController {
     }
 
     if (this.hoveredMesh !== hitMesh) {
-      this.setMeshHighlight(this.hoveredMesh, false);
+      const prevHovered = this.hoveredMesh;
       this.hoveredMesh = hitMesh;
-      this.setMeshHighlight(this.hoveredMesh, true);
+      this.applyMeshHighlight(prevHovered);
+      this.applyMeshHighlight(this.hoveredMesh);
     }
 
     if (this.domElement.style.cursor !== "grabbing") {
@@ -182,6 +223,7 @@ export class BoardInteractionController {
 
   dispose(): void {
     this.clearHover();
+    this.setSelectedTileIndex(null);
     this.domElement.removeEventListener("pointerdown", this.handlePointerDown);
     this.domElement.removeEventListener("pointermove", this.handlePointerMove);
     this.domElement.removeEventListener("pointerup", this.handlePointerUp);

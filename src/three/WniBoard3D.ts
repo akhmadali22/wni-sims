@@ -33,6 +33,10 @@ export class WniBoard3D {
   private animationFrameId: number | null = null;
   private lastTimestampMs = 0;
   private disposed = false;
+  private needsRender = true;
+  private lastCameraSnapshotKey = "";
+  private lastObjectsSyncKey = "";
+  private lastSelectedTileIndex: number | null | undefined = undefined;
 
   constructor(container: HTMLElement, callbacks: WniBoard3DCallbacks = {}) {
     this.container = container;
@@ -77,8 +81,18 @@ export class WniBoard3D {
     this.cameraController = new BoardCameraController(
       this.renderer.domElement,
       {
-        onStateChange: callbacks.onCameraStateChange,
-        onPointerPressStart: () => callbacks.onHoverChange?.(null),
+        onStateChange: (snapshot) => {
+          const nextKey = `${snapshot.viewLabel}|${snapshot.isAutoRotate}|${snapshot.hasSavedView}`;
+          if (nextKey !== this.lastCameraSnapshotKey) {
+            this.lastCameraSnapshotKey = nextKey;
+            callbacks.onCameraStateChange?.(snapshot);
+          }
+          this.markNeedsRender();
+        },
+        onPointerPressStart: () => {
+          this.markNeedsRender();
+          callbacks.onHoverChange?.(null);
+        },
       },
     );
 
@@ -86,16 +100,32 @@ export class WniBoard3D {
       domElement: this.renderer.domElement,
       camera: this.cameraController.camera,
       tileMeshes: builtBoard.tileMeshes,
-      onHoverChange: (tooltip) => callbacks.onHoverChange?.(tooltip),
-      onTileClick: (tileIndex) => callbacks.onTileSelect?.(tileIndex),
+      onHoverChange: (tooltip) => {
+        this.markNeedsRender();
+        callbacks.onHoverChange?.(tooltip);
+      },
+      onTileClick: (tileIndex) => {
+        this.markNeedsRender();
+        callbacks.onTileSelect?.(tileIndex);
+      },
     });
 
-    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver = new ResizeObserver(() => {
+      this.handleResize();
+      this.markNeedsRender();
+    });
     this.resizeObserver.observe(this.container);
     this.handleResize();
 
     this.lastTimestampMs = performance.now();
+    this.needsRender = true;
     this.startLoop();
+  }
+
+  markNeedsRender(): void {
+    if (!this.disposed) {
+      this.needsRender = true;
+    }
   }
 
   getCameraSnapshot(): CameraStateSnapshot {
@@ -104,30 +134,38 @@ export class WniBoard3D {
 
   applyCameraPreset(key: CameraPresetKey): void {
     this.cameraController.applyPreset(key);
+    this.markNeedsRender();
   }
 
   focusIsland(side: number): void {
     this.cameraController.focusIsland(side);
+    this.markNeedsRender();
   }
 
   toggleAutoRotate(): void {
     this.cameraController.toggleAutoRotate();
+    this.markNeedsRender();
   }
 
   saveCameraView(): void {
     this.cameraController.saveView();
+    this.markNeedsRender();
   }
 
   loadCameraView(): boolean {
-    return this.cameraController.loadView();
+    const loaded = this.cameraController.loadView();
+    this.markNeedsRender();
+    return loaded;
   }
 
   resetCameraView(): void {
     this.cameraController.resetView();
+    this.markNeedsRender();
   }
 
   zoomBy(factor: number): void {
     this.cameraController.zoomBy(factor);
+    this.markNeedsRender();
   }
 
   syncGameState(params: {
@@ -135,17 +173,56 @@ export class WniBoard3D {
     movementAnimation: PawnMovementAnimation | null;
     propertyStates?: Record<string, PropertyState>;
     activePlayerId?: string | null;
+    selectedTileIndex?: number | null;
   }): void {
-    this.objectsManager.syncProperties(params.propertyStates, params.players);
-    this.objectsManager.syncPawns(
-      params.players,
-      params.movementAnimation,
-      params.activePlayerId,
-    );
+    const playersKey = params.players
+      .map((p) => `${p.id}:${p.position}:${p.color}`)
+      .join(",");
+    const animKey = params.movementAnimation
+      ? `${params.movementAnimation.playerId}:${params.movementAnimation.currentTile}:${params.movementAnimation.currentStep}:${params.movementAnimation.isFinalHop ? 1 : 0}`
+      : "none";
+    const propsKey = params.propertyStates
+      ? Object.entries(params.propertyStates)
+          .map(
+            ([k, v]) =>
+              `${k}:${v.owner.kind}:${v.owner.kind === "player" ? v.owner.playerId : ""}:${v.housingLevel}`,
+          )
+          .sort()
+          .join("|")
+      : "";
+    const objectsKey = `${playersKey}##${animKey}##${propsKey}##${params.activePlayerId ?? ""}`;
+
+    if (objectsKey !== this.lastObjectsSyncKey) {
+      this.lastObjectsSyncKey = objectsKey;
+      this.objectsManager.syncProperties(params.propertyStates, params.players);
+      this.objectsManager.syncPawns(
+        params.players,
+        params.movementAnimation,
+        params.activePlayerId,
+      );
+      this.needsRender = true;
+    }
+
+    const nextSelected = params.selectedTileIndex ?? null;
+    if (nextSelected !== this.lastSelectedTileIndex) {
+      this.lastSelectedTileIndex = nextSelected;
+      this.interactionController.setSelectedTileIndex(nextSelected);
+      this.needsRender = true;
+    }
+
     this.interactionController.syncGameContext(
       params.players,
       params.propertyStates,
+      nextSelected,
     );
+  }
+
+  setSelectedTile(tileIndex: number | null): void {
+    if (tileIndex !== this.lastSelectedTileIndex) {
+      this.lastSelectedTileIndex = tileIndex;
+      this.interactionController.setSelectedTileIndex(tileIndex);
+      this.needsRender = true;
+    }
   }
 
   private handleResize(): void {
@@ -156,6 +233,7 @@ export class WniBoard3D {
 
     this.renderer.setSize(width, height, false);
     this.cameraController.setAspect(width, height);
+    this.needsRender = true;
   }
 
   private startLoop(): void {
@@ -166,9 +244,14 @@ export class WniBoard3D {
       const deltaSeconds = Math.max(0.001, (nowMs - this.lastTimestampMs) / 1000);
       this.lastTimestampMs = nowMs;
 
-      this.cameraController.update(deltaSeconds);
-      this.objectsManager.update(deltaSeconds);
-      this.renderer.render(this.scene, this.cameraController.camera);
+      // Render hanya saat kamera bergerak/bertransisi, pion beranimasi, atau ada perubahan state/interaksi
+      const cameraMoving = this.cameraController.update(deltaSeconds);
+      const objectsAnimating = this.objectsManager.update(deltaSeconds);
+
+      if (this.needsRender || cameraMoving || objectsAnimating) {
+        this.renderer.render(this.scene, this.cameraController.camera);
+        this.needsRender = false;
+      }
     };
 
     this.animationFrameId = requestAnimationFrame(tick);

@@ -19,6 +19,7 @@ export interface UseGameBoard3DOptions {
   movementAnimation: () => PawnMovementAnimation | null;
   propertyStates: () => Record<string, PropertyState> | undefined;
   activePlayerId: () => string | null | undefined;
+  selectedTileIndex?: () => number | null;
   onTileSelect: (tileIndex: number) => void;
 }
 
@@ -37,6 +38,7 @@ export function useGameBoard3D(options: UseGameBoard3DOptions) {
       movementAnimation: options.movementAnimation(),
       propertyStates: options.propertyStates(),
       activePlayerId: options.activePlayerId(),
+      selectedTileIndex: options.selectedTileIndex?.() ?? null,
     });
   }
 
@@ -67,6 +69,7 @@ export function useGameBoard3D(options: UseGameBoard3DOptions) {
       options.movementAnimation,
       options.propertyStates,
       options.activePlayerId,
+      () => options.selectedTileIndex?.() ?? null,
     ],
     () => {
       syncNow();

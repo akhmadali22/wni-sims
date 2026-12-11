@@ -486,21 +486,32 @@ export class BoardObjectsManager {
   /**
    * Dipanggil setiap frame untuk menginterpolasi posisi pion secara halus
    * termasuk lengkungan vertikal saat pion melompat antarpeta.
+   * Mengembalikan `true` jika masih ada interpolasi atau lompatan yang aktif.
    */
-  update(deltaSeconds: number): void {
+  update(deltaSeconds: number): boolean {
     const lerpFactor = 1 - Math.exp(-16 * Math.min(deltaSeconds, 0.1));
     const hopStepSpeed = Math.min(deltaSeconds / 0.17, 1);
+    let anyActive = false;
 
     for (const handle of this.pawnHandles.values()) {
-      handle.currentPos.x +=
-        (handle.targetPos.x - handle.currentPos.x) * lerpFactor;
-      handle.currentPos.z +=
-        (handle.targetPos.z - handle.currentPos.z) * lerpFactor;
+      const dx = handle.targetPos.x - handle.currentPos.x;
+      const dz = handle.targetPos.z - handle.currentPos.z;
+      const distSq = dx * dx + dz * dz;
+
+      if (distSq > 1e-6) {
+        handle.currentPos.x += dx * lerpFactor;
+        handle.currentPos.z += dz * lerpFactor;
+        anyActive = true;
+      } else {
+        handle.currentPos.x = handle.targetPos.x;
+        handle.currentPos.z = handle.targetPos.z;
+      }
 
       let hopLift = 0;
       if (handle.isHopping) {
         handle.hopProgress = Math.min(1, handle.hopProgress + hopStepSpeed);
         hopLift = Math.sin(handle.hopProgress * Math.PI) * 0.42;
+        anyActive = true;
         if (handle.hopProgress >= 1) {
           handle.isHopping = false;
         }
@@ -512,5 +523,7 @@ export class BoardObjectsManager {
         handle.currentPos.z,
       );
     }
+
+    return anyActive;
   }
 }

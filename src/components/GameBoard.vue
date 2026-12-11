@@ -49,6 +49,7 @@ const {
   movementAnimation: () => props.movementAnimation,
   propertyStates: () => props.propertyStates,
   activePlayerId: () => props.activePlayerId,
+  selectedTileIndex: () => selectedTileIndex.value,
   onTileSelect: selectTile,
 });
 

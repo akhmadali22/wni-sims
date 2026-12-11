@@ -261,7 +261,7 @@ export class BoardCameraController {
     this.camera.lookAt(this.current.x, 0, this.current.z);
   }
 
-  update(deltaSeconds: number): void {
+  update(deltaSeconds: number): boolean {
     const frameScale = Math.min(deltaSeconds * 60, 3);
     if (this.autoRotate) {
       this.goal.th += 0.004 * frameScale;
@@ -274,7 +274,23 @@ export class BoardCameraController {
     this.current.x += (this.goal.x - this.current.x) * damping;
     this.current.z += (this.goal.z - this.current.z) * damping;
 
+    const deltaSum =
+      Math.abs(this.goal.th - this.current.th) +
+      Math.abs(this.goal.ph - this.current.ph) +
+      Math.abs(this.goal.r - this.current.r) +
+      Math.abs(this.goal.x - this.current.x) +
+      Math.abs(this.goal.z - this.current.z);
+
+    if (deltaSum <= 1e-4) {
+      this.current.th = this.goal.th;
+      this.current.ph = this.goal.ph;
+      this.current.r = this.goal.r;
+      this.current.x = this.goal.x;
+      this.current.z = this.goal.z;
+    }
+
     this.syncCameraTransform();
+    return this.autoRotate || deltaSum > 1e-4;
   }
 
   dispose(): void {
