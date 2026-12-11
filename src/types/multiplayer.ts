@@ -1,3 +1,5 @@
+import type { GameState, PlayerId } from "./game";
+
 export type RoomStatus = "waiting" | "playing" | "finished";
 
 export interface RoomPlayer {
@@ -49,4 +51,30 @@ export interface RoomSessionData {
   room: GameRoom;
   playerId: string;
   sessionToken: string;
+}
+
+export type ClientGameIntent =
+  | { type: "ROLL_DICE" }
+  | { type: "BUY_PROPERTY"; propertyId: string }
+  | { type: "SKIP_PROPERTY"; propertyId: string }
+  | { type: "END_TURN" }
+  | { type: "END_PRISON_TURN" };
+
+export interface GameSyncPayload {
+  roomId: string;
+  state: GameState;
+  activeRoomPlayerId: string | null;
+}
+
+export interface GameStateAckData {
+  state: GameState;
+  enginePlayerId: PlayerId | null;
+  activeRoomPlayerId: string | null;
+}
+
+export interface GameFinishedPayload {
+  roomId: string;
+  winnerId: string | null;
+  endReason: string | null;
+  state: GameState;
 }

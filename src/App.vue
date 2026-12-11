@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import GameBoard from "./components/GameBoard.vue";
 import PlayerPanel from "./components/PlayerPanel.vue";
 import DiceRoller from "./components/DiceRoller.vue";
@@ -30,6 +30,84 @@ const {
 
 const mp = useMultiplayer();
 
+const isMultiplayerPlaying = computed(
+  () =>
+    playMode.value === "multiplayer" &&
+    Boolean(mp.gameState.value && mp.activeEnginePlayer.value),
+);
+
+const activeGameState = computed(() =>
+  isMultiplayerPlaying.value ? mp.gameState.value : state.value,
+);
+
+const activeTurnPlayer = computed(() =>
+  isMultiplayerPlaying.value ? mp.activeEnginePlayer.value : currentPlayer.value,
+);
+
+const activePropertyOffer = computed(() => {
+  if (isMultiplayerPlaying.value) {
+    return mp.pendingPropertyOffer.value;
+  }
+  if (!pendingPropertyOffer.value) return null;
+  return {
+    ...pendingPropertyOffer.value,
+    isActorMe: true,
+  };
+});
+
+const isDiceDisabled = computed(() => {
+  const gs = activeGameState.value;
+  if (!gs || gs.phase !== "awaiting_roll") return true;
+  if (isMultiplayerPlaying.value) {
+    return !mp.isMyTurn.value || mp.isGameActionPending.value;
+  }
+  return isAnimatingMovement.value;
+});
+
+function handleRollDice() {
+  if (isMultiplayerPlaying.value) {
+    void mp.throwMultiplayerDice();
+    return;
+  }
+  void throwDice();
+}
+
+function handleBuyProperty() {
+  if (isMultiplayerPlaying.value) {
+    void mp.buyMultiplayerProperty();
+    return;
+  }
+  buyPendingProperty();
+}
+
+function handleSkipProperty() {
+  if (isMultiplayerPlaying.value) {
+    void mp.skipMultiplayerProperty();
+    return;
+  }
+  skipPendingProperty();
+}
+
+function handleFinishTurn() {
+  if (isMultiplayerPlaying.value) {
+    void mp.finishMultiplayerTurn();
+    return;
+  }
+  finishTurn();
+}
+
+function handleFinishPrisonTurn() {
+  if (isMultiplayerPlaying.value) {
+    void mp.finishMultiplayerPrisonTurn();
+    return;
+  }
+  finishPrisonTurn();
+}
+
+async function handleLeaveMultiplayerGame() {
+  await mp.leaveRoom();
+}
+
 function enterSinglePlayer() {
   playMode.value = "single";
 }
@@ -45,8 +123,11 @@ function backToModeSelect() {
 </script>
 
 <template>
-  <main class="app" :class="{ 'app--playing': Boolean(state && currentPlayer) }">
-    <header v-if="!state" class="app-header">
+  <main
+    class="app"
+    :class="{ 'app--playing': Boolean(activeGameState && activeTurnPlayer) }"
+  >
+    <header v-if="!activeGameState" class="app-header">
       <div class="brand-block">
         <span class="brand-kicker">Permainan bertahan hidup ekonomi</span>
         <h1>WNI Simulator</h1>
@@ -56,7 +137,7 @@ function backToModeSelect() {
 
     <!-- Pilihan Mode Awal: Single-Player vs Multiplayer LAN -->
     <section
-      v-if="!state && playMode === 'select'"
+      v-if="!activeGameState && playMode === 'select'"
       class="mode-select panel"
       aria-labelledby="mode-select-title"
     >
@@ -93,7 +174,7 @@ function backToModeSelect() {
     </section>
 
     <!-- Mode Single-Player (Tetap utuh) -->
-    <template v-else-if="!state && playMode === 'single'">
+    <template v-else-if="!activeGameState && playMode === 'single'">
       <div class="mode-back-bar">
         <button
           type="button"
@@ -108,7 +189,7 @@ function backToModeSelect() {
 
     <!-- Mode Multiplayer LAN: Create Room / Join Room / Lobby -->
     <MultiplayerLobby
-      v-else-if="!state && playMode === 'multiplayer'"
+      v-else-if="!activeGameState && playMode === 'multiplayer'"
       :server-url="mp.serverUrl.value"
       :connection-status="mp.connectionStatus.value"
       :connection-error="mp.connectionError.value"
@@ -130,48 +211,113 @@ function backToModeSelect() {
       @start-room="mp.startRoom"
     />
 
-    <!-- Layar Permainan Aktif (Single-Player) -->
-    <div v-else-if="state && currentPlayer" class="layout">
+    <!-- Layar Permainan Aktif (Single-Player & Multiplayer LAN) -->
+    <div v-else-if="activeGameState && activeTurnPlayer" class="layout">
       <div class="main-column">
         <GameBoard
-          :players="state.players"
-          :movement-animation="movementAnimation"
-          :property-states="state.propertyStates"
+          :players="activeGameState.players"
+          :movement-animation="isMultiplayerPlaying ? null : movementAnimation"
+          :property-states="activeGameState.propertyStates"
         >
           <aside class="sidebar">
+            <!-- Status Room LAN saat bermain multiplayer -->
+            <section
+              v-if="isMultiplayerPlaying && mp.currentRoom.value"
+              class="panel mp-hud-bar"
+              aria-label="Informasi room LAN"
+            >
+              <div class="mp-hud-meta">
+                <span class="mp-hud-badge">
+                  LAN · {{ mp.currentRoom.value.code }}
+                </span>
+                <span
+                  class="mp-hud-conn"
+                  :class="{
+                    'mp-hud-conn--online':
+                      mp.connectionStatus.value === 'connected',
+                  }"
+                >
+                  {{
+                    mp.connectionStatus.value === "connected"
+                      ? "Terhubung"
+                      : "Terputus"
+                  }}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="secondary-button mp-leave-button"
+                :disabled="mp.isSubmitting.value"
+                @click="handleLeaveMultiplayerGame"
+              >
+                Keluar Room
+              </button>
+            </section>
+
             <div
               class="turn-indicator sidebar-turn-indicator"
-              :style="{ '--active-player-color': currentPlayer.color }"
+              :style="{ '--active-player-color': activeTurnPlayer.color }"
             >
               <span class="turn-pawn" aria-hidden="true" />
               <span class="turn-copy">
-                <small>Giliran {{ state.turnNumber }}</small>
-                <strong>{{ currentPlayer.name }}</strong>
+                <small>Giliran {{ activeGameState.turnNumber }}</small>
+                <strong>{{ activeTurnPlayer.name }}</strong>
               </span>
             </div>
 
+            <p
+              v-if="isMultiplayerPlaying"
+              class="mp-turn-banner"
+              :class="{ 'mp-turn-banner--active': mp.isMyTurn.value }"
+              role="status"
+            >
+              <template v-if="activeGameState.phase === 'finished'">
+                Permainan selesai!
+              </template>
+              <template v-else-if="mp.isMyTurn.value">
+                Giliran Anda sekarang — pilih aksi di bawah.
+              </template>
+              <template v-else>
+                Menunggu giliran {{ activeTurnPlayer.name }}…
+              </template>
+            </p>
+
+            <p
+              v-if="isMultiplayerPlaying && mp.actionError.value"
+              class="mp-action-error"
+              role="alert"
+            >
+              {{ mp.actionError.value }}
+            </p>
+
             <div class="action-stack">
               <DiceRoller
-                :dice="state.dice"
-                :disabled="
-                  state.phase !== 'awaiting_roll' || isAnimatingMovement
+                :dice="activeGameState.dice"
+                :disabled="isDiceDisabled"
+                :rolling="
+                  isMultiplayerPlaying
+                    ? mp.isGameActionPending.value
+                    : isAnimatingMovement
                 "
-                :rolling="isAnimatingMovement"
-                @roll="throwDice"
+                @roll="handleRollDice"
               />
 
               <section
-                v-if="pendingPropertyOffer"
+                v-if="activePropertyOffer"
                 class="panel property-offer-panel"
                 aria-label="Opsi beli properti"
               >
                 <div class="property-offer-header">
                   <span class="property-offer-kicker">Properti Tersedia</span>
-                  <strong>{{ pendingPropertyOffer.property.name }}</strong>
+                  <strong>{{ activePropertyOffer.property.name }}</strong>
                   <p>
-                    Pulau {{ pendingPropertyOffer.property.island }} · Harga
+                    Pulau {{ activePropertyOffer.property.island }} · Harga
                     <strong>
-                      Rp{{ pendingPropertyOffer.property.price.toLocaleString("id-ID") }}
+                      Rp{{
+                        activePropertyOffer.property.price.toLocaleString(
+                          "id-ID",
+                        )
+                      }}
                     </strong>
                   </p>
                 </div>
@@ -180,7 +326,11 @@ function backToModeSelect() {
                   <div>
                     <dt>Sewa Lahan Kosong</dt>
                     <dd>
-                      Rp{{ pendingPropertyOffer.property.rent.empty.toLocaleString("id-ID") }}
+                      Rp{{
+                        activePropertyOffer.property.rent.empty.toLocaleString(
+                          "id-ID",
+                        )
+                      }}
                     </dd>
                   </div>
                   <div>
@@ -188,63 +338,87 @@ function backToModeSelect() {
                     <dd>
                       Rp{{
                         (
-                          pendingPropertyOffer.actor.cash -
-                          pendingPropertyOffer.property.price
+                          activePropertyOffer.actor.cash -
+                          activePropertyOffer.property.price
                         ).toLocaleString("id-ID")
                       }}
                     </dd>
                   </div>
                 </dl>
 
-                <div class="property-offer-actions">
+                <div
+                  v-if="activePropertyOffer.isActorMe"
+                  class="property-offer-actions"
+                >
                   <button
                     class="buy-property-button"
                     type="button"
-                    @click="buyPendingProperty"
+                    :disabled="
+                      isMultiplayerPlaying && mp.isGameActionPending.value
+                    "
+                    @click="handleBuyProperty"
                   >
                     Beli Properti
                   </button>
                   <button
                     class="secondary-button skip-property-button"
                     type="button"
-                    @click="skipPendingProperty"
+                    :disabled="
+                      isMultiplayerPlaying && mp.isGameActionPending.value
+                    "
+                    @click="handleSkipProperty"
                   >
                     Lewati
                   </button>
                 </div>
+                <p v-else class="mp-waiting-decision">
+                  Menunggu keputusan {{ activePropertyOffer.actor.name }}…
+                </p>
               </section>
 
               <button
-                v-if="state.phase === 'awaiting_end_turn'"
+                v-if="
+                  activeGameState.phase === 'awaiting_end_turn' &&
+                  (!isMultiplayerPlaying || mp.isMyTurn.value)
+                "
                 class="end-turn-button"
                 type="button"
-                @click="finishTurn"
+                :disabled="
+                  isMultiplayerPlaying && mp.isGameActionPending.value
+                "
+                @click="handleFinishTurn"
               >
                 Akhiri Giliran
               </button>
 
               <button
-                v-if="state.phase === 'awaiting_prison_turn'"
+                v-if="
+                  activeGameState.phase === 'awaiting_prison_turn' &&
+                  (!isMultiplayerPlaying || mp.isMyTurn.value)
+                "
                 class="end-turn-button"
                 type="button"
-                @click="finishPrisonTurn"
+                :disabled="
+                  isMultiplayerPlaying && mp.isGameActionPending.value
+                "
+                @click="handleFinishPrisonTurn"
               >
                 Akhiri Giliran Penjara
               </button>
             </div>
 
             <PlayerPanel
-              :players="state.players"
-              :current-player-id="currentPlayer.id"
+              :players="activeGameState.players"
+              :current-player-id="activeTurnPlayer.id"
             />
 
-            <GameLog :logs="state.logs" />
+            <GameLog :logs="activeGameState.logs" />
           </aside>
         </GameBoard>
       </div>
     </div>
 
-    <footer v-if="!state">
+    <footer v-if="!activeGameState">
       Aturan, urutan papan, kartu, dan harga properti masih dalam tahap
       verifikasi. Prototipe ini belum menerapkan seluruh aturan resmi.
     </footer>
@@ -311,5 +485,88 @@ function backToModeSelect() {
   margin: 18px auto -28px;
   display: flex;
   justify-content: flex-end;
+}
+
+.mp-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.mp-hud-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mp-hud-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e9f5ef;
+  color: var(--color-green-dark);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.mp-hud-conn {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-red);
+}
+
+.mp-hud-conn--online {
+  color: var(--color-green);
+}
+
+.mp-leave-button {
+  padding: 6px 10px;
+  font-size: 11px;
+  background: var(--color-surface-soft);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+}
+
+.mp-turn-banner {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-soft);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mp-turn-banner--active {
+  border-color: color-mix(in srgb, var(--color-green) 45%, var(--color-border));
+  background: #e9f5ef;
+  color: var(--color-green-dark);
+}
+
+.mp-action-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-red) 45%, white);
+  background: #fdecec;
+  color: #9b2620;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mp-waiting-decision {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--color-surface-soft);
+  color: var(--color-text-soft);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
 }
 </style>

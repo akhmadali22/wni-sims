@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, getCurrentScope, ref } from "vue";
 import type { Socket } from "socket.io-client";
+import { getPropertyDefinitionForTile } from "../engine/GameEngine";
 import {
   createLanSocket,
   emitWithAck,
@@ -7,8 +8,13 @@ import {
   normalizeServerUrl,
   saveServerUrl,
 } from "../services/socketClient";
+import type { GameState, PlayerId } from "../types/game";
 import type {
+  ClientGameIntent,
+  GameFinishedPayload,
   GameRoom,
+  GameStateAckData,
+  GameSyncPayload,
   RoomSessionData,
   RoomSummary,
 } from "../types/multiplayer";
@@ -57,6 +63,12 @@ export function useMultiplayer() {
   const currentPlayerId = ref<string | null>(null);
   const sessionToken = ref<string | null>(stored?.sessionToken ?? null);
 
+  // State permainan multiplayer otoritatif dari server
+  const gameState = ref<GameState | null>(null);
+  const myEnginePlayerId = ref<PlayerId | null>(null);
+  const activeRoomPlayerId = ref<string | null>(null);
+  const isGameActionPending = ref<boolean>(false);
+
   let socket: Socket | null = null;
 
   const currentPlayer = computed(() => {
@@ -92,6 +104,79 @@ export function useMultiplayer() {
     }
     return "";
   });
+
+  const activeEnginePlayer = computed(() => {
+    if (!gameState.value) return null;
+    return (
+      gameState.value.players[gameState.value.currentPlayerIndex] ?? null
+    );
+  });
+
+  const resolvedMyEnginePlayerId = computed<PlayerId | null>(() => {
+    if (myEnginePlayerId.value) return myEnginePlayerId.value;
+    if (!currentRoom.value || !currentPlayerId.value || !gameState.value) {
+      return null;
+    }
+    const playerIndex = currentRoom.value.players.findIndex(
+      (p) => p.id === currentPlayerId.value,
+    );
+    if (playerIndex < 0) return null;
+    return gameState.value.players[playerIndex]?.id ?? null;
+  });
+
+  const isMyTurn = computed(() => {
+    if (!gameState.value || gameState.value.phase === "finished") return false;
+    if (activeRoomPlayerId.value && currentPlayerId.value) {
+      return activeRoomPlayerId.value === currentPlayerId.value;
+    }
+    const active = activeEnginePlayer.value;
+    const myId = resolvedMyEnginePlayerId.value;
+    return Boolean(active && myId && active.id === myId);
+  });
+
+  const pendingPropertyOffer = computed(() => {
+    const decision = gameState.value?.pendingDecision;
+    if (!decision || decision.kind !== "buy_property" || !decision.propertyId) {
+      return null;
+    }
+    const actor = gameState.value?.players.find(
+      (player) => player.id === decision.actorId,
+    );
+    const property =
+      decision.tileIndex !== undefined
+        ? getPropertyDefinitionForTile(decision.tileIndex)
+        : null;
+    if (!actor || !property) {
+      return null;
+    }
+    const myId = resolvedMyEnginePlayerId.value;
+    return {
+      decision,
+      actor,
+      property,
+      isActorMe: Boolean(myId && decision.actorId === myId),
+    };
+  });
+
+  function clearGameState() {
+    gameState.value = null;
+    myEnginePlayerId.value = null;
+    activeRoomPlayerId.value = null;
+    isGameActionPending.value = false;
+  }
+
+  async function syncGameStateFromServer(): Promise<void> {
+    if (!socket?.connected) return;
+    const res = await emitWithAck<undefined, GameStateAckData>(
+      socket,
+      "game:state",
+    );
+    if (res.ok) {
+      gameState.value = res.data.state;
+      myEnginePlayerId.value = res.data.enginePlayerId;
+      activeRoomPlayerId.value = res.data.activeRoomPlayerId;
+    }
+  }
 
   function bindSocketListeners(activeSocket: Socket) {
     activeSocket.on("connect", () => {
@@ -129,7 +214,31 @@ export function useMultiplayer() {
     activeSocket.on("room:updated", (room: GameRoom) => {
       if (currentRoom.value?.id === room.id) {
         currentRoom.value = room;
+        if (
+          (room.status === "playing" || room.status === "finished") &&
+          !gameState.value
+        ) {
+          void syncGameStateFromServer();
+        }
       }
+    });
+
+    activeSocket.on("game:state", (payload: GameSyncPayload) => {
+      if (currentRoom.value && payload.roomId !== currentRoom.value.id) {
+        return;
+      }
+      gameState.value = payload.state;
+      activeRoomPlayerId.value = payload.activeRoomPlayerId;
+      if (!myEnginePlayerId.value) {
+        void syncGameStateFromServer();
+      }
+    });
+
+    activeSocket.on("game:finished", (payload: GameFinishedPayload) => {
+      if (currentRoom.value && payload.roomId !== currentRoom.value.id) {
+        return;
+      }
+      gameState.value = payload.state;
     });
   }
 
@@ -148,8 +257,15 @@ export function useMultiplayer() {
       currentRoom.value = res.data.room;
       currentPlayerId.value = res.data.playerId;
       sessionToken.value = res.data.sessionToken;
+      if (
+        res.data.room.status === "playing" ||
+        res.data.room.status === "finished"
+      ) {
+        await syncGameStateFromServer();
+      }
     } else {
       writeStoredSession(null);
+      clearGameState();
     }
   }
 
@@ -158,7 +274,8 @@ export function useMultiplayer() {
     try {
       targetUrl = normalizeServerUrl(rawUrl ?? serverUrl.value);
     } catch {
-      connectionError.value = "Alamat server tidak valid. Contoh: 192.168.1.31:3001";
+      connectionError.value =
+        "Alamat server tidak valid. Contoh: 192.168.1.31:3001";
       return false;
     }
 
@@ -208,6 +325,7 @@ export function useMultiplayer() {
     currentPlayerId.value = null;
     sessionToken.value = null;
     availableRooms.value = [];
+    clearGameState();
     writeStoredSession(null);
   }
 
@@ -248,6 +366,7 @@ export function useMultiplayer() {
         return false;
       }
 
+      clearGameState();
       currentRoom.value = res.data.room;
       currentPlayerId.value = res.data.playerId;
       sessionToken.value = res.data.sessionToken;
@@ -283,6 +402,7 @@ export function useMultiplayer() {
         return false;
       }
 
+      clearGameState();
       currentRoom.value = res.data.room;
       currentPlayerId.value = res.data.playerId;
       sessionToken.value = res.data.sessionToken;
@@ -292,6 +412,12 @@ export function useMultiplayer() {
         playerName: input.playerName.trim(),
         sessionToken: res.data.sessionToken,
       });
+      if (
+        res.data.room.status === "playing" ||
+        res.data.room.status === "finished"
+      ) {
+        await syncGameStateFromServer();
+      }
       return true;
     } finally {
       isSubmitting.value = false;
@@ -304,6 +430,7 @@ export function useMultiplayer() {
       currentRoom.value = null;
       currentPlayerId.value = null;
       sessionToken.value = null;
+      clearGameState();
       writeStoredSession(null);
       return true;
     }
@@ -322,6 +449,7 @@ export function useMultiplayer() {
       currentRoom.value = null;
       currentPlayerId.value = null;
       sessionToken.value = null;
+      clearGameState();
       writeStoredSession(null);
       await refreshRooms();
       return true;
@@ -366,10 +494,69 @@ export function useMultiplayer() {
         actionError.value = res.error.message;
         return false;
       }
+      await syncGameStateFromServer();
       return true;
     } finally {
       isSubmitting.value = false;
     }
+  }
+
+  async function sendGameAction(intent: ClientGameIntent): Promise<boolean> {
+    actionError.value = "";
+    if (!socket?.connected) {
+      actionError.value = "Koneksi ke server terputus.";
+      return false;
+    }
+    if (isGameActionPending.value) {
+      return false;
+    }
+
+    isGameActionPending.value = true;
+    try {
+      const res = await emitWithAck<ClientGameIntent, { state: GameState }>(
+        socket,
+        "game:action",
+        intent,
+      );
+      if (!res.ok) {
+        actionError.value = res.error.message;
+        return false;
+      }
+      gameState.value = res.data.state;
+      return true;
+    } finally {
+      isGameActionPending.value = false;
+    }
+  }
+
+  function throwMultiplayerDice() {
+    return sendGameAction({ type: "ROLL_DICE" });
+  }
+
+  function buyMultiplayerProperty() {
+    const offer = pendingPropertyOffer.value;
+    if (!offer) return Promise.resolve(false);
+    return sendGameAction({
+      type: "BUY_PROPERTY",
+      propertyId: offer.property.id,
+    });
+  }
+
+  function skipMultiplayerProperty() {
+    const offer = pendingPropertyOffer.value;
+    if (!offer) return Promise.resolve(false);
+    return sendGameAction({
+      type: "SKIP_PROPERTY",
+      propertyId: offer.property.id,
+    });
+  }
+
+  function finishMultiplayerTurn() {
+    return sendGameAction({ type: "END_TURN" });
+  }
+
+  function finishMultiplayerPrisonTurn() {
+    return sendGameAction({ type: "END_PRISON_TURN" });
   }
 
   function getSocket(): Socket | null {
@@ -399,6 +586,12 @@ export function useMultiplayer() {
     isHost,
     canStartGame,
     startDisabledReason,
+    gameState,
+    myEnginePlayerId: resolvedMyEnginePlayerId,
+    activeEnginePlayer,
+    isMyTurn,
+    isGameActionPending,
+    pendingPropertyOffer,
     connectToServer,
     disconnectFromServer,
     refreshRooms,
@@ -407,6 +600,13 @@ export function useMultiplayer() {
     leaveRoom,
     setReady,
     startRoom,
+    syncGameStateFromServer,
+    sendGameAction,
+    throwMultiplayerDice,
+    buyMultiplayerProperty,
+    skipMultiplayerProperty,
+    finishMultiplayerTurn,
+    finishMultiplayerPrisonTurn,
     getSocket,
   };
 }
