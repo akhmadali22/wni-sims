@@ -36,6 +36,8 @@ export type GamePhase =
   | "checking_game_over"
   | "finished";
 
+import type { LandmarkVectorAsset } from "../data/landmarks";
+
 export interface BoardTile {
   id: string;
   index: number;
@@ -43,6 +45,7 @@ export interface BoardTile {
   type: TileType;
   verified: boolean;
   landmark?: string;
+  landmarkVector?: LandmarkVectorAsset;
   symbol?: string;
   island?: string;
   side: number;

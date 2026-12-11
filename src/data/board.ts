@@ -1,4 +1,5 @@
 import type { BoardTile, TileType } from "../types/game";
+import { getLandmarkVector } from "./landmarks";
 
 export type IslandName =
   | "Sumatra"
@@ -208,10 +209,16 @@ export const board: BoardTile[] = Array.from(
       );
     }
 
+    const landmarkVector =
+      referenceTile.type === "property"
+        ? getLandmarkVector(segment.island, referenceTile.name)
+        : undefined;
+
     return {
       id: `tile-${index}`,
       index,
       ...referenceTile,
+      ...(landmarkVector ? { landmarkVector } : {}),
       verified: false,
       island: segment.island,
       side: segment.side,

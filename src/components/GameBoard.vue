@@ -679,42 +679,34 @@ function resetBoardView() {
 
 <template>
   <section class="board-wrapper">
-    <header class="board-heading">
-      <div>
-        <h2>Papan WNI Simulator</h2>
-
-        <p class="notice">
-          Setiap sisi mewakili satu pulau.
-          Pembagian petak masih provisional.
-        </p>
+    <div class="board-controls" aria-label="Kontrol tampilan papan">
+      <div class="board-controls-brand">
+        <strong>WNI Simulator</strong>
+        <span class="tile-count">{{ board.length }} petak</span>
       </div>
 
-      <span class="tile-count">
-        {{ board.length }} petak sementara
-      </span>
-    </header>
+      <div class="board-controls-actions">
+        <button
+          type="button"
+          title="Perkecil papan"
+          aria-label="Perkecil papan"
+          @click="changeZoom(-0.1)"
+        >−</button>
 
-    <div class="board-controls" aria-label="Kontrol tampilan papan">
-      <button
-        type="button"
-        title="Perkecil papan"
-        aria-label="Perkecil papan"
-        @click="changeZoom(-0.1)"
-      >−</button>
+        <button
+          type="button"
+          title="Perbesar papan"
+          aria-label="Perbesar papan"
+          @click="changeZoom(0.1)"
+        >+</button>
 
-      <button
-        type="button"
-        title="Perbesar papan"
-        aria-label="Perbesar papan"
-        @click="changeZoom(0.1)"
-      >+</button>
-
-      <button
-        type="button"
-        title="Reset sudut pandang"
-        aria-label="Reset sudut pandang papan"
-        @click="resetBoardView"
-      >Reset view</button>
+        <button
+          type="button"
+          title="Reset sudut pandang"
+          aria-label="Reset sudut pandang papan"
+          @click="resetBoardView"
+        >Reset view</button>
+      </div>
 
       <span class="board-help">
         Klik petak: info · Drag: rotasi · Shift + drag: geser · Scroll: zoom
@@ -878,6 +870,18 @@ function resetBoardView() {
           @keydown.enter.prevent="selectTile(tile.index)"
           @keydown.space.prevent="selectTile(tile.index)"
         >
+          <defs v-if="tile.landmarkVector && !tile.isCorner">
+            <clipPath :id="`tile-clip-${tile.id}`">
+              <rect
+                :x="-tile.trackWidth / 2"
+                :y="-TRACK_HALF_HEIGHT"
+                :width="tile.trackWidth"
+                :height="TRACK_HALF_HEIGHT * 2"
+                rx="10"
+              />
+            </clipPath>
+          </defs>
+
           <path
             v-if="tile.isCorner"
             :d="tile.cornerPath"
@@ -891,6 +895,40 @@ function resetBoardView() {
             stroke-linecap="round"
             stroke-linejoin="round"
           />
+          <g v-else-if="tile.landmarkVector">
+            <rect
+              :x="-tile.trackWidth / 2"
+              :y="-TRACK_HALF_HEIGHT"
+              :width="tile.trackWidth"
+              :height="TRACK_HALF_HEIGHT * 2"
+              rx="10"
+              :fill="tile.lightColor"
+            />
+            <g :clip-path="`url(#tile-clip-${tile.id})`">
+              <svg
+                :x="-tile.trackWidth / 2"
+                :y="-TRACK_HALF_HEIGHT"
+                :width="tile.trackWidth"
+                :height="TRACK_HALF_HEIGHT * 2"
+                :viewBox="tile.landmarkVector.viewBox"
+                preserveAspectRatio="xMidYMid slice"
+                class="tile-landmark-fill"
+                v-html="tile.landmarkVector.innerSvg"
+              />
+            </g>
+            <rect
+              :x="-tile.trackWidth / 2"
+              :y="-TRACK_HALF_HEIGHT"
+              :width="tile.trackWidth"
+              :height="TRACK_HALF_HEIGHT * 2"
+              rx="10"
+              fill="none"
+              :stroke="selectedTileIndex === tile.index ? '#083c2d' : tile.color"
+              :stroke-width="selectedTileIndex === tile.index ? 5 : 3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </g>
           <rect
             v-else
             :x="-tile.trackWidth / 2"
@@ -910,6 +948,7 @@ function resetBoardView() {
           />
 
           <text
+            v-if="!tile.landmarkVector"
             x="0"
             y="-19"
             text-anchor="middle"
@@ -924,6 +963,7 @@ function resetBoardView() {
           </text>
 
           <text
+            v-if="!tile.landmarkVector"
             x="0"
             :y="tile.nameLines.length > 1 ? -3 : 2"
             text-anchor="middle"
@@ -1011,94 +1051,117 @@ function resetBoardView() {
       @close="selectedTileIndex = null"
     />
 
-    <!-- Legenda warna pulau -->
-    <div class="island-legend">
-      <div
-        v-for="island in ISLANDS"
-        :key="island.name"
-        class="legend-item"
-      >
-        <span
-          class="legend-color"
-          :style="{ backgroundColor: island.color }"
-        />
+    <!-- Legenda mengambang di pojok kiri bawah papan -->
+    <div class="board-legends" aria-label="Legenda pulau dan pemain">
+      <div class="island-legend">
+        <div
+          v-for="island in ISLANDS"
+          :key="island.name"
+          class="legend-item"
+        >
+          <span
+            class="legend-color"
+            :style="{ backgroundColor: island.color }"
+          />
 
-        <span>{{ island.name }}</span>
+          <span>{{ island.name }}</span>
+        </div>
+      </div>
+
+      <div class="player-legend">
+        <div
+          v-for="player in players"
+          :key="player.id"
+          class="legend-item"
+        >
+          <span
+            class="legend-color player-color"
+            :style="{ backgroundColor: player.color }"
+          />
+
+          <span>{{ player.name }}</span>
+        </div>
       </div>
     </div>
 
-    <!-- Legenda pion pemain -->
-    <div class="player-legend">
-      <div
-        v-for="player in players"
-        :key="player.id"
-        class="legend-item"
-      >
-        <span
-          class="legend-color player-color"
-          :style="{ backgroundColor: player.color }"
-        />
-
-        <span>{{ player.name }}</span>
-      </div>
-    </div>
+    <slot />
   </section>
 </template>
 
 <style scoped>
-.board-heading {
+.board-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.board-controls {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  right: 372px;
+  z-index: 25;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border: 1px solid rgb(220 232 224 / 92%);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 88%);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgb(12 46 32 / 10%);
 }
 
-.board-heading h2 {
-  margin-bottom: 8px;
+.board-controls-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.notice {
-  margin-bottom: 0;
-  color: #8a5a13;
-  font-size: 12px;
-  line-height: 1.5;
+.board-controls-brand strong {
+  color: var(--color-green-deep);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
 }
 
 .tile-count {
   flex-shrink: 0;
-  padding: 6px 10px;
+  padding: 4px 9px;
   border-radius: 20px;
   background: #e9f5ef;
   color: #176b50;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
-
-.board-controls {
+.board-controls-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 6px;
 }
 
 .board-controls button {
-  min-width: 36px;
-  min-height: 34px;
-  padding: 6px 12px;
+  min-width: 34px;
+  min-height: 32px;
+  padding: 5px 11px;
   border: 1px solid #cbded1;
-  border-radius: 8px;
+  border-radius: 9px;
   background: #ffffff;
   color: #176b50;
+  box-shadow: none;
   font: inherit;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 800;
   cursor: pointer;
 }
 
 .board-controls button:hover {
   background: #e9f5ef;
+  box-shadow: none;
 }
 
 .board-controls button:focus-visible {
@@ -1107,33 +1170,39 @@ function resetBoardView() {
 }
 
 .board-help {
-  color: #68786d;
-  font-size: 12px;
+  color: #5b6d62;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .pentagon-board {
-  width: 100%;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 100vw;
+  height: 100vh;
+  padding-right: 356px;
   overflow: hidden;
   perspective: 1400px;
-  perspective-origin: 50% 45%;
+  perspective-origin: calc(50% - 178px) 48%;
   touch-action: none;
   cursor: grab;
   user-select: none;
-  border: 1px solid #d7e5dc;
-  border-radius: 24px;
   background:
-    radial-gradient(circle at 50% 42%, #ffffff 0, #f5faf6 42%, #e5f0e9 100%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 72%);
+    radial-gradient(circle at 42% 46%, #ffffff 0, #f5faf6 42%, #e5f0e9 100%);
 }
 
 .pentagon-svg {
   display: block;
-  width: 100%;
+  width: min(94vh, calc(100vw - 388px));
   height: auto;
+  max-height: 96vh;
+  shape-rendering: geometricPrecision;
   transform-origin: center center;
   transform-style: preserve-3d;
   backface-visibility: visible;
-  will-change: transform;
 }
 
 .pentagon-board.is-dragging {
@@ -1170,6 +1239,10 @@ function resetBoardView() {
 
 .tile-group--selected {
   filter: drop-shadow(0 4px 10px rgb(8 60 45 / 35%));
+}
+
+.tile-landmark-fill {
+  pointer-events: none;
 }
 
 .tile-symbol {
@@ -1280,29 +1353,48 @@ function resetBoardView() {
   font-size: 12px;
 }
 
+.board-legends {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  max-width: calc(100vw - 388px);
+  padding: 9px 14px;
+  border: 1px solid rgb(220 232 224 / 92%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 88%);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 22px rgb(12 46 32 / 8%);
+  pointer-events: none;
+}
+
 .island-legend,
 .player-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 20px;
-  margin-top: 16px;
+  gap: 8px 14px;
 }
 
 .player-legend {
-  padding-top: 12px;
-  border-top: 1px solid #e5e9e6;
+  padding-left: 14px;
+  border-left: 1px solid #d5e2da;
 }
 
 .legend-item {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12px;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
 }
 
 .legend-color {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   flex: 0 0 auto;
   border-radius: 3px;
 }
@@ -1313,9 +1405,29 @@ function resetBoardView() {
   box-shadow: 0 0 0 1px #ccd4ce;
 }
 
+@media (max-width: 960px) {
+  .board-controls {
+    right: 16px;
+  }
+
+  .pentagon-board {
+    padding-right: 0;
+    padding-bottom: 42vh;
+    perspective-origin: 50% 35%;
+  }
+
+  .pentagon-svg {
+    width: min(56vh, 94vw);
+  }
+
+  .board-legends {
+    display: none;
+  }
+}
+
 @media (max-width: 600px) {
-  .board-heading {
-    flex-direction: column;
+  .board-help {
+    display: none;
   }
 
   .island-label text {
@@ -1325,11 +1437,6 @@ function resetBoardView() {
 
   .center-title {
     font-size: 26px;
-  }
-
-  .island-legend,
-  .player-legend {
-    gap: 10px 14px;
   }
 }
 </style>

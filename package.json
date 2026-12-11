@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "socket.io-client": "^4.8.4",
     "vue": "^3.5.44"
   },
   "devDependencies": {
