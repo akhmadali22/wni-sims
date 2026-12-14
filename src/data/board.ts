@@ -115,7 +115,7 @@ const IMAGE_REFERENCE_LAYOUT: Record<
     { name: "Tilang", type: "ticket", symbol: "▣" },
   ],
   Kalimantan: [
-    { name: "Banjarmasin", type: "property", landmark: "Masjid Sultan Suriansyah", symbol: "🕌" },
+    { name: "IKN", type: "property", landmark: "Istana Negara IKN", symbol: "🕌" },
     { name: "Takdir", type: "destiny", symbol: "✦" },
     { name: "Pontianak", type: "property", landmark: "Tugu Khatulistiwa", symbol: "◎" },
     { name: "Musibah", type: "disaster", symbol: "!" },
@@ -148,7 +148,7 @@ const IMAGE_REFERENCE_LAYOUT: Record<
     { name: "Jakarta", type: "property", landmark: "Monumen Nasional", symbol: "♜" },
     { name: "Bandung", type: "property", landmark: "Gedung Sate", symbol: "♛" },
     { name: "Musibah", type: "disaster", symbol: "!" },
-    { name: "Semarang", type: "property", landmark: "Lawang Sewu", symbol: "▥" },
+    { name: "Solo", type: "property", landmark: "Keraton Surakarta", symbol: "▥" },
     { name: "Takdir", type: "destiny", symbol: "✦" },
     { name: "Yogyakarta", type: "property", landmark: "Tugu Yogyakarta", symbol: "♜" },
     { name: "Musibah", type: "disaster", symbol: "!" },
