@@ -1,4 +1,4 @@
-import propertyDataset from "./properties-data.json";
+import propertyDataset from "./properties-data.json" with { type: "json" };
 
 interface PropertyDatasetEntry {
   city: string;

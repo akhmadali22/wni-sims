@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import GameBoard from "./components/GameBoard.vue";
 import PlayerPanel from "./components/PlayerPanel.vue";
 import DiceRoller from "./components/DiceRoller.vue";
@@ -9,10 +9,56 @@ import MultiplayerLobby from "./components/MultiplayerLobby.vue";
 
 import { useGame } from "./composables/useGame";
 import { useMultiplayer } from "./composables/useMultiplayer";
+import { MAX_PLAYERS, MIN_PLAYERS } from "./config/game";
+import { board } from "./data/board";
+import { createPawnMovementAnimation, DICE_TOSS_DURATION_MS } from "./animation/pawnMovement";
+import { collectNewBoardEvents, type BoardEventNotice } from "./utils/boardEvents";
 
 type PlayMode = "select" | "single" | "multiplayer";
 
 const playMode = ref<PlayMode>("select");
+const isLogOpen = ref(false);
+
+const isPhone = navigator.maxTouchPoints > 0 &&
+  /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent);
+const orientation = window.screen?.orientation as
+  | (ScreenOrientation & { lock?: (value: string) => Promise<void> })
+  | undefined;
+let ownsFullscreen = false;
+let ownsOrientation = false;
+let orientationRequest = 0;
+
+async function tryLockLandscapeOnMobile(): Promise<void> {
+  if (!isPhone || !orientation?.lock) return;
+  const request = ++orientationRequest;
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+      ownsFullscreen = true;
+    }
+    if (request === orientationRequest) {
+      await orientation.lock("landscape");
+      ownsOrientation = true;
+    }
+    if (request !== orientationRequest) tryUnlockOrientation();
+  } catch {
+    tryUnlockOrientation();
+  }
+}
+
+function tryUnlockOrientation(): void {
+  orientationRequest++;
+  try {
+    if (ownsOrientation) orientation?.unlock?.();
+  } catch {
+    // Abaikan jika tidak didukung
+  }
+  ownsOrientation = false;
+  if (ownsFullscreen && document.fullscreenElement === document.documentElement) {
+    void document.exitFullscreen().catch(() => {});
+  }
+  ownsFullscreen = false;
+}
 
 const {
   state,
@@ -26,9 +72,9 @@ const {
   skipPendingProperty,
   finishTurn,
   finishPrisonTurn,
-} = useGame();
+} = useGame({ dicePresentationMs: DICE_TOSS_DURATION_MS });
 
-const mp = useMultiplayer();
+const mp = useMultiplayer(DICE_TOSS_DURATION_MS);
 
 const isMultiplayerPlaying = computed(
   () =>
@@ -43,6 +89,71 @@ const activeGameState = computed(() =>
 const activeTurnPlayer = computed(() =>
   isMultiplayerPlaying.value ? mp.activeEnginePlayer.value : currentPlayer.value,
 );
+
+const isPlayingNow = computed(() =>
+  Boolean(activeGameState.value && activeTurnPlayer.value),
+);
+
+const presentationBusy = computed(() => isMultiplayerPlaying.value
+  ? mp.isAnimatingMovement.value
+  : isAnimatingMovement.value);
+const financialFeedback = ref<{ id: string; text: string; positive: boolean }[]>([]);
+let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+const seenTransactions = new Set<string>();
+const boardEvents = ref<BoardEventNotice[]>([]);
+let boardEventTimer: ReturnType<typeof setTimeout> | undefined;
+const seenEventLogs = new Set<string>();
+function clearFeedback() {
+  clearTimeout(feedbackTimer);
+  financialFeedback.value = [];
+  clearTimeout(boardEventTimer);
+  boardEvents.value = [];
+}
+
+watch([activeGameState, presentationBusy], ([next, busy], [previous]) => {
+  if (!next || !previous || next.revision < previous.revision) {
+    clearFeedback();
+    seenTransactions.clear();
+    next?.transactions.forEach(({ id }) => seenTransactions.add(id));
+    seenEventLogs.clear();
+    if (next?.logs) {
+      collectNewBoardEvents(next.logs, seenEventLogs, true);
+    }
+    return;
+  }
+  if (busy) return;
+  const newEvents = collectNewBoardEvents(next.logs, seenEventLogs, false);
+  if (newEvents.length) {
+    clearTimeout(boardEventTimer);
+    boardEvents.value = [...boardEvents.value, ...newEvents].slice(-2);
+    boardEventTimer = setTimeout(() => {
+      boardEvents.value = [];
+    }, 3200);
+  }
+  const entries = next.transactions.flatMap(({ id, amount, payerId, payeeId }) => {
+    if (seenTransactions.has(id)) return [];
+    seenTransactions.add(id);
+    const money = `Rp${amount.toLocaleString("id-ID")}`;
+    return next.players.flatMap(({ id: playerId, name }) => {
+      if (playerId !== payerId && playerId !== payeeId) return [];
+      const positive = playerId === payeeId;
+      return [{ id: `${id}:${playerId}`, text: `${name} ${positive ? "+" : "−"}${money}`, positive }];
+    });
+  });
+  if (!entries.length) return;
+  clearTimeout(feedbackTimer);
+  financialFeedback.value = [...financialFeedback.value, ...entries].slice(-4);
+  feedbackTimer = setTimeout(clearFeedback, 2500);
+}, { flush: "post" });
+
+watch(isPlayingNow, (playing) => {
+  if (!playing) tryUnlockOrientation();
+});
+
+onUnmounted(() => {
+  tryUnlockOrientation();
+  clearFeedback();
+});
 
 const activePropertyOffer = computed(() => {
   if (isMultiplayerPlaying.value) {
@@ -125,6 +236,46 @@ function backToModeSelect() {
   mp.disconnectFromServer();
   playMode.value = "select";
 }
+
+if (import.meta.env.DEV) {
+  onMounted(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("autoStart")) return;
+
+    const count = Number.parseInt(params.get("autoStart") || "", 10);
+    const playerCount = Number.isNaN(count)
+      ? MIN_PLAYERS
+      : Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, count));
+    enterSinglePlayer();
+    startGame(["Andi", "Budi", "Citra", "Dewi", "Eko"].slice(0, playerCount));
+
+    const initial = state.value;
+    if (!initial) return;
+    const tile = Number.parseInt(params.get("tile") ?? "", 10);
+    if (tile >= 0 && tile < board.length) {
+      state.value = {
+        ...initial,
+        players: initial.players.map((player) => ({ ...player, position: tile })),
+      };
+    }
+
+    if (params.has("testHop")) {
+      const step = Number.parseInt(params.get("testHop") || "3", 10);
+      if (step >= 0 && step <= 4) {
+        const preview = createPawnMovementAnimation(
+          initial.players[0].id,
+          [0, 1, 2, 3, 4],
+        );
+        movementAnimation.value = {
+          ...preview,
+          currentStep: step,
+          currentTile: preview.path[step],
+          isFinalHop: step === preview.totalSteps,
+        };
+      }
+    }
+  });
+}
 </script>
 
 <template>
@@ -189,7 +340,7 @@ function backToModeSelect() {
           Kembali ke Pilihan Mode
         </button>
       </div>
-      <GameSetup @start="startGame" />
+      <GameSetup @start="(names) => { startGame(names); void tryLockLandscapeOnMobile(); }" />
     </template>
 
     <!-- Mode Multiplayer LAN: Create Room / Join Room / Lobby -->
@@ -226,15 +377,18 @@ function backToModeSelect() {
           "
           :property-states="activeGameState.propertyStates"
           :active-player-id="activeTurnPlayer.id"
+          :dice="activeGameState.dice"
+          :phone="isPhone"
+          @landscape="tryLockLandscapeOnMobile"
         >
-          <aside class="sidebar">
-            <!-- Status Room LAN saat bermain multiplayer -->
-            <section
-              v-if="isMultiplayerPlaying && mp.currentRoom.value"
-              class="panel mp-hud-bar"
-              aria-label="Informasi room LAN"
-            >
-              <div class="mp-hud-meta">
+          <!-- Top HUD: Brand + LAN Badge + Player Strip -->
+          <template #top-hud>
+            <div class="hud-brand-pill">
+              <strong>WNI Simulator</strong>
+              <span class="hud-turn-chip">
+                Giliran {{ activeGameState.turnNumber }}
+              </span>
+              <template v-if="isMultiplayerPlaying && mp.currentRoom.value">
                 <span class="mp-hud-badge">
                   LAN · {{ mp.currentRoom.value.code }}
                 </span>
@@ -247,113 +401,95 @@ function backToModeSelect() {
                 >
                   {{
                     mp.connectionStatus.value === "connected"
-                      ? "Terhubung"
-                      : "Terputus"
+                      ? "●"
+                      : "○"
                   }}
                 </span>
-              </div>
-              <button
-                type="button"
-                class="secondary-button mp-leave-button"
-                :disabled="mp.isSubmitting.value"
-                @click="handleLeaveMultiplayerGame"
-              >
-                Keluar Room
-              </button>
-            </section>
-
-            <div
-              class="turn-indicator sidebar-turn-indicator"
-              :style="{ '--active-player-color': activeTurnPlayer.color }"
-            >
-              <span class="turn-pawn" aria-hidden="true" />
-              <span class="turn-copy">
-                <small>Giliran {{ activeGameState.turnNumber }}</small>
-                <strong>{{ activeTurnPlayer.name }}</strong>
-              </span>
+                <button
+                  type="button"
+                  class="hud-leave-btn"
+                  :disabled="mp.isSubmitting.value"
+                  @click="handleLeaveMultiplayerGame"
+                >
+                  Keluar
+                </button>
+              </template>
             </div>
 
-            <p
-              v-if="isMultiplayerPlaying"
-              class="mp-turn-banner"
-              :class="{ 'mp-turn-banner--active': mp.isMyTurn.value }"
-              role="status"
+            <PlayerPanel
+              :players="activeGameState.players"
+              :current-player-id="activeTurnPlayer.id"
+            />
+          </template>
+
+          <!-- Top-right action: Riwayat / Log toggle -->
+          <template #top-actions>
+            <button
+              type="button"
+              class="hud-pill-btn"
+              :class="{ 'is-active': isLogOpen }"
+              :aria-expanded="isLogOpen"
+              aria-label="Buka riwayat permainan"
+              @click="isLogOpen = !isLogOpen"
             >
-              <template v-if="activeGameState.phase === 'finished'">
-                Permainan selesai!
-              </template>
-              <template v-else-if="mp.isMyTurn.value">
-                Giliran Anda sekarang — pilih aksi di bawah.
-              </template>
-              <template v-else>
-                Menunggu giliran {{ activeTurnPlayer.name }}…
-              </template>
-            </p>
+              <span>Riwayat</span>
+              <small>{{ activeGameState.logs.length }}</small>
+            </button>
+          </template>
 
-            <p
-              v-if="isMultiplayerPlaying && mp.actionError.value"
-              class="mp-action-error"
-              role="alert"
-            >
-              {{ mp.actionError.value }}
-            </p>
+          <!-- Bottom-Center Floating Action Dock -->
+          <template #bottom-dock>
+            <div class="action-dock">
+              <ul class="financial-feedback" aria-live="polite" aria-atomic="false">
+                <li v-for="entry in financialFeedback" :key="entry.id" :class="{ 'is-income': entry.positive }">
+                  {{ entry.text }}
+                </li>
+              </ul>
+              <p
+                v-if="isMultiplayerPlaying && mp.actionError.value"
+                class="mp-action-error"
+                role="alert"
+              >
+                {{ mp.actionError.value }}
+              </p>
 
-            <div class="action-stack">
-              <DiceRoller
-                :dice="activeGameState.dice"
-                :disabled="isDiceDisabled"
-                :rolling="
-                  isMultiplayerPlaying
-                    ? mp.isGameActionPending.value ||
-                      mp.isAnimatingMovement.value
-                    : isAnimatingMovement
-                "
-                @roll="handleRollDice"
-              />
-
+              <!-- Tawaran Beli Properti -->
               <section
                 v-if="activePropertyOffer"
-                class="panel property-offer-panel"
+                class="dock-property-offer"
                 aria-label="Opsi beli properti"
               >
-                <div class="property-offer-header">
+                <div class="dock-property-copy">
                   <span class="property-offer-kicker">Properti Tersedia</span>
                   <strong>{{ activePropertyOffer.property.name }}</strong>
-                  <p>
-                    Pulau {{ activePropertyOffer.property.island }} · Harga
-                    <strong>
+                  <small>
+                    {{ activePropertyOffer.property.island }} · Harga
+                    <b>
                       Rp{{
                         activePropertyOffer.property.price.toLocaleString(
                           "id-ID",
                         )
                       }}
-                    </strong>
-                  </p>
-                </div>
-
-                <dl class="property-offer-specs">
-                  <div>
-                    <dt>Sewa Lahan Kosong</dt>
-                    <dd>
+                    </b>
+                    · Sewa
+                    <b>
                       Rp{{
                         activePropertyOffer.property.rent.empty.toLocaleString(
                           "id-ID",
                         )
                       }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Sisa Kas</dt>
-                    <dd>
+                    </b>
+                    · Sisa
+                    <b>
                       Rp{{
                         (
                           activePropertyOffer.actor.cash -
                           activePropertyOffer.property.price
                         ).toLocaleString("id-ID")
                       }}
-                    </dd>
-                  </div>
-                </dl>
+                    </b>
+                  </small>
+                </div>
 
                 <div
                   v-if="activePropertyOffer.isActorMe"
@@ -385,44 +521,102 @@ function backToModeSelect() {
                 </p>
               </section>
 
-              <button
-                v-if="
-                  activeGameState.phase === 'awaiting_end_turn' &&
-                  (!isMultiplayerPlaying ||
-                    (mp.isMyTurn.value && !mp.isAnimatingMovement.value))
-                "
-                class="end-turn-button"
-                type="button"
-                :disabled="
-                  isMultiplayerPlaying &&
-                  (mp.isGameActionPending.value || mp.isAnimatingMovement.value)
-                "
-                @click="handleFinishTurn"
-              >
-                Akhiri Giliran
-              </button>
+              <div class="action-dock-main">
+                <div
+                  class="dock-turn-pill"
+                  :style="{ '--active-player-color': activeTurnPlayer.color }"
+                >
+                  <span class="dock-turn-dot" aria-hidden="true" />
+                  <div class="dock-turn-text">
+                    <small v-if="isMultiplayerPlaying">
+                      <template v-if="activeGameState.phase === 'finished'">
+                        Permainan selesai!
+                      </template>
+                      <template v-else-if="mp.isMyTurn.value">
+                        Giliran Anda
+                      </template>
+                      <template v-else>
+                        Menunggu giliran
+                      </template>
+                    </small>
+                    <small v-else>Giliran {{ activeGameState.turnNumber }}</small>
+                    <strong>{{ activeTurnPlayer.name }}</strong>
+                  </div>
+                </div>
 
-              <button
-                v-if="
-                  activeGameState.phase === 'awaiting_prison_turn' &&
-                  (!isMultiplayerPlaying || mp.isMyTurn.value)
-                "
-                class="end-turn-button"
-                type="button"
-                :disabled="
-                  isMultiplayerPlaying && mp.isGameActionPending.value
-                "
-                @click="handleFinishPrisonTurn"
-              >
-                Akhiri Giliran Penjara
-              </button>
+                <DiceRoller
+                  :dice="activeGameState.dice"
+                  :disabled="isDiceDisabled"
+                  :tossing="Boolean(activeGameState.dice) && (isMultiplayerPlaying
+                    ? mp.movementAnimation.value?.currentStep === 0
+                    : movementAnimation?.currentStep === 0)"
+                  :rolling="
+                    isMultiplayerPlaying
+                      ? mp.isGameActionPending.value ||
+                        mp.isAnimatingMovement.value
+                      : isAnimatingMovement
+                  "
+                  @roll="handleRollDice"
+                />
+
+                <button
+                  v-if="
+                    activeGameState.phase === 'awaiting_end_turn' &&
+                    (!isMultiplayerPlaying ||
+                      (mp.isMyTurn.value && !mp.isAnimatingMovement.value))
+                  "
+                  class="end-turn-button"
+                  type="button"
+                  :disabled="
+                    isMultiplayerPlaying &&
+                    (mp.isGameActionPending.value || mp.isAnimatingMovement.value)
+                  "
+                  @click="handleFinishTurn"
+                >
+                  Akhiri Giliran
+                </button>
+
+                <button
+                  v-if="
+                    activeGameState.phase === 'awaiting_prison_turn' &&
+                    (!isMultiplayerPlaying || mp.isMyTurn.value)
+                  "
+                  class="end-turn-button"
+                  type="button"
+                  :disabled="
+                    isMultiplayerPlaying && mp.isGameActionPending.value
+                  "
+                  @click="handleFinishPrisonTurn"
+                >
+                  Akhiri Giliran Penjara
+                </button>
+              </div>
             </div>
+          </template>
 
-            <PlayerPanel
-              :players="activeGameState.players"
-              :current-player-id="activeTurnPlayer.id"
-            />
+          <!-- Notifikasi Event Ringkas di Atas Papan -->
+          <div
+            v-if="boardEvents.length"
+            class="board-event-banner"
+            role="status"
+            aria-live="polite"
+          >
+            <span
+              v-for="ev in boardEvents"
+              :key="ev.id"
+              class="board-event-pill"
+              :class="`board-event-pill--${ev.kind}`"
+            >
+              {{ ev.text }}
+            </span>
+          </div>
 
+          <!-- Collapsible Activity Log Drawer -->
+          <aside
+            v-if="isLogOpen"
+            class="log-drawer"
+            aria-label="Riwayat perjalanan permainan"
+          >
             <GameLog :logs="activeGameState.logs" />
           </aside>
         </GameBoard>

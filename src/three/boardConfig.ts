@@ -12,15 +12,15 @@ export function degToRad(degrees: number): number {
  */
 export const BOARD_DIMENSIONS = {
   pentagonRadius: 9.2,
-  cornerSize: 2.1,
+  cornerSize: 2.16,
   tileDepth: 2.0,
   tileHeight: 0.3,
-  tileGap: 0.1,
+  tileGap: 0.04,
   tilesPerSide: 8,
-  baseOuterRadiusTop: 11.0,
-  baseOuterRadiusBottom: 11.4,
-  baseHeight: 0.6,
-  plateRadius: 10.6,
+  baseOuterRadiusTop: 11.25,
+  baseOuterRadiusBottom: 11.75,
+  baseHeight: 0.64,
+  plateRadius: 10.75,
   plateHeight: 0.06,
 } as const;
 

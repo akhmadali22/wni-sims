@@ -11,7 +11,7 @@ export interface HoveredTileTooltip {
   clientY: number;
 }
 
-type TileMesh = THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial[]>;
+type TileMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial[]>;
 
 export class BoardInteractionController {
   private readonly domElement: HTMLElement;

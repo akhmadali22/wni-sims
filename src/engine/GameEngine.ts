@@ -2,9 +2,9 @@ import {
   DEFAULT_INITIAL_CASH,
   MAX_PLAYERS,
   MIN_PLAYERS,
-} from "../config/game";
-import { board } from "../data/board";
-import { properties, type PropertyDefinition } from "../data/properties";
+} from "../config/game.js";
+import { board } from "../data/board.js";
+import { properties, type PropertyDefinition } from "../data/properties.js";
 import type {
   AccountId,
   FinancialTransaction,

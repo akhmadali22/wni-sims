@@ -26,6 +26,7 @@ import type { PawnMovementAnimation } from "../animation/pawnMovement";
 export interface UseGameOptions {
   rollDice?: () => [number, number];
   hopDurationMs?: number;
+  dicePresentationMs?: number;
   prefersReducedMotion?: () => boolean;
 }
 
@@ -178,6 +179,7 @@ export function useGame(options: UseGameOptions = {}) {
           isFinalHop: true,
         };
       } else {
+        if (options.dicePresentationMs) await delay(options.dicePresentationMs);
         for (let step = 1; step < path.length; step += 1) {
           if (runId !== animationRunId || !movementAnimation.value) {
             return;

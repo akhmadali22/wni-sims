@@ -8,51 +8,44 @@ defineProps<{
 </script>
 
 <template>
-  <section class="panel player-panel">
-    <header class="panel-heading">
-      <div>
-        <span class="panel-kicker">Peserta</span>
-        <h2>Pemain</h2>
-      </div>
-      <span class="player-count">{{ players.length }}</span>
-    </header>
+  <section class="player-strip" aria-label="Daftar pemain dan saldo">
+    <article
+      v-for="player in players"
+      :key="player.id"
+      class="player-pill"
+      :class="{
+        'player-pill--active': player.id === currentPlayerId,
+        'player-pill--prison': player.status === 'jailed',
+      }"
+      :style="{ '--player-accent': player.color }"
+    >
+      <span class="player-pill__avatar" aria-hidden="true">
+        {{ player.name.slice(0, 1).toUpperCase() }}
+      </span>
 
-    <div class="player-list">
-      <article
-        v-for="player in players"
-        :key="player.id"
-        class="player-card"
-        :class="{
-          'player-active': player.id === currentPlayerId,
-        }"
-        :style="{ '--player-accent': player.color }"
-      >
-        <span class="player-avatar" aria-hidden="true">
-          {{ player.name.slice(0, 1).toUpperCase() }}
-        </span>
-
-        <div class="player-details">
-          <div class="player-name-row">
-            <strong>{{ player.name }}</strong>
-            <span
-              v-if="player.id === currentPlayerId"
-              class="active-badge"
-            >
-              Sedang bermain
-            </span>
-          </div>
-
-          <span class="cash-label">Saldo</span>
-          <p class="player-cash">
-            Rp{{ player.cash.toLocaleString("id-ID") }}
-          </p>
-
-          <div class="player-meta">
-            <span>Petak {{ player.position + 1 }}</span>
-            <span>{{ player.status }}</span>
-          </div>
+      <div class="player-pill__info">
+        <div class="player-pill__top">
+          <strong class="player-pill__name">{{ player.name }}</strong>
+          <span
+            v-if="player.id === currentPlayerId"
+            class="player-pill__turn-badge"
+          >
+            Giliran
+          </span>
         </div>
-      </article>
-    </div>
+
+        <div class="player-pill__bottom">
+          <span class="player-pill__cash">
+            Rp{{ player.cash.toLocaleString("id-ID") }}
+          </span>
+          <span class="player-pill__pos">
+            Petak {{ player.position + 1 }}
+            <template v-if="player.status !== 'active'">
+              · {{ player.status }}
+            </template>
+          </span>
+        </div>
+      </div>
+    </article>
   </section>
 </template>

@@ -1,5 +1,6 @@
 import os from "node:os";
 import http from "node:http";
+import { pathToFileURL } from "node:url";
 import express from "express";
 import cors from "cors";
 import { Server as SocketIOServer } from "socket.io";
@@ -46,6 +47,15 @@ export function createAppServer(
   const port = options.port ?? Number(process.env.PORT ?? 3001);
   const host = options.host ?? process.env.HOST ?? "0.0.0.0";
   const corsOrigin = options.corsOrigin ?? true;
+  if (
+    (options.port === undefined && process.env.PORT?.trim() === "") ||
+    !Number.isInteger(port) || port < 0 || port > 65535
+  ) {
+    throw new Error("PORT harus berupa bilangan bulat antara 0 dan 65535.");
+  }
+  if (!host.trim()) {
+    throw new Error("HOST tidak boleh kosong.");
+  }
 
   const app = express();
   app.use(cors({ origin: corsOrigin }));
@@ -127,12 +137,11 @@ export function createAppServer(
 
 const isDirectRun =
   process.argv[1] !== undefined &&
-  import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/"));
+  import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isDirectRun) {
-  const server = createAppServer();
-  server
-    .listen()
+  Promise.resolve()
+    .then(() => createAppServer().listen())
     .then(({ port, host, lanUrls }) => {
       console.log(`[WNI-Sims LAN Server] Mendengarkan pada http://${host}:${port}`);
       if (lanUrls.length > 0) {

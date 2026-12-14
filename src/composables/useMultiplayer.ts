@@ -57,7 +57,7 @@ function writeStoredSession(session: StoredSession | null): void {
   window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
 }
 
-export function useMultiplayer() {
+export function useMultiplayer(dicePresentationMs = 0) {
   const stored = readStoredSession();
   const serverUrl = ref<string>(stored?.serverUrl ?? getDefaultServerUrl());
   const connectionStatus = ref<ConnectionStatus>("disconnected");
@@ -221,6 +221,7 @@ export function useMultiplayer() {
 
     try {
       await nextTick();
+      if (dicePresentationMs > 0) await delayAnimation(dicePresentationMs);
       for (let step = 1; step < path.length; step += 1) {
         if (runId !== animationRunId || !movementAnimation.value) {
           return;
@@ -245,10 +246,12 @@ export function useMultiplayer() {
     nextActiveRoomPlayerId?: string | null,
   ): void {
     const prevState = gameState.value;
-    gameState.value = nextState;
+    if (prevState && nextState.revision < prevState.revision) return;
     if (nextActiveRoomPlayerId !== undefined) {
       activeRoomPlayerId.value = nextActiveRoomPlayerId;
     }
+    if (prevState && nextState.revision === prevState.revision) return;
+    gameState.value = nextState;
 
     // Deteksi apakah pemain aktif baru saja melempar dadu & berpindah posisi
     if (
@@ -332,6 +335,7 @@ export function useMultiplayer() {
 
     activeSocket.on("disconnect", () => {
       connectionStatus.value = "disconnected";
+      cancelMovementAnimation();
     });
 
     activeSocket.on("connect_error", (err: Error) => {

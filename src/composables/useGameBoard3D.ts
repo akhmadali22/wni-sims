@@ -19,6 +19,7 @@ export interface UseGameBoard3DOptions {
   movementAnimation: () => PawnMovementAnimation | null;
   propertyStates: () => Record<string, PropertyState> | undefined;
   activePlayerId: () => string | null | undefined;
+  dice?: () => [number, number] | null;
   selectedTileIndex?: () => number | null;
   onTileSelect: (tileIndex: number) => void;
 }
@@ -38,6 +39,7 @@ export function useGameBoard3D(options: UseGameBoard3DOptions) {
       movementAnimation: options.movementAnimation(),
       propertyStates: options.propertyStates(),
       activePlayerId: options.activePlayerId(),
+      dice: options.dice?.() ?? null,
       selectedTileIndex: options.selectedTileIndex?.() ?? null,
     });
   }
@@ -69,6 +71,7 @@ export function useGameBoard3D(options: UseGameBoard3DOptions) {
       options.movementAnimation,
       options.propertyStates,
       options.activePlayerId,
+      () => options.dice?.() ?? null,
       () => options.selectedTileIndex?.() ?? null,
     ],
     () => {
@@ -94,5 +97,7 @@ export function useGameBoard3D(options: UseGameBoard3DOptions) {
     loadCameraView: () => boardInstance.value?.loadCameraView() ?? false,
     resetCameraView: () => boardInstance.value?.resetCameraView(),
     zoomBy: (factor: number) => boardInstance.value?.zoomBy(factor),
+    setAmbientEnabled: (enabled: boolean) =>
+      boardInstance.value?.setAmbientEnabled(enabled),
   };
 }

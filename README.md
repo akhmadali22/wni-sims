@@ -72,15 +72,35 @@ Berdasarkan `package.json` (root) dan `server/package.json`:
 
 ## Prasyarat Pengembangan
 
-* **Node.js & npm:** Tersedia di lingkungan pengembangan lokal untuk menjalankan skrip pada `package.json` (root) dan `server/package.json`. Versi eksak runtime tidak dikunci dalam berkas konfigurasi repositori selain `@types/node` (`^24.19.2`) di *devDependencies*.
-* **Dependensi Terinstal:** Jalankan `npm install` di direktori root dan `npm install` di direktori `server/` sebelum menjalankan skrip pengembangan, build, atau pengujian.
-* **Variabel Lingkungan Opsional (`server/src/index.ts`):** `PORT` (default `3001`) dan `HOST` (default `"0.0.0.0"`).
+* **Node.js dan npm teruji:** Node.js `26.12.1` dan npm `12.2.3` digunakan untuk menjalankan workflow pengembangan di Windows.
+* **Syarat Vite:** Vite `8.3.4` (frontend) dan `8.4.2` (backend, transitif) pada lockfile mensyaratkan Node.js `^20.19.0 || >=22.12.0`.
+* **Syarat workflow lengkap:** Untuk instalasi, pengembangan, build, dan pengujian kedua paket, gunakan Node.js dalam rentang `^22.12.0 || ^24.0.0 || >=26.0.0`, sesuai persyaratan Vitest `5.0.5` dan `5.1.2` di lockfile. Node.js 20 memenuhi syarat Vite mulai dari 20.19, tetapi berada di luar rentang Vitest. Manifest proyek belum mendeklarasikan `engines`. Versi lain dan runtime Linux belum diuji.
+* **Browser:** Gunakan browser dengan WebGL untuk papan Three.js.
+* **Instalasi:** Dari root checkout, jalankan `npm ci`, lalu `npm --prefix server ci` jika memakai backend. Perintah sama untuk PowerShell dan shell Linux. Gunakan lockfile masing-masing dan instal ulang dependensi pada setiap OS.
+* **Pembaruan checkout:** Periksa `git status --short --branch`, jalankan `git fetch origin --prune`, lalu tinjau perubahan pada branch tujuan. Simpan pekerjaan lokal sebelum integrasi. Untuk branch yang divergen, buat branch cadangan dan tinjau merge lokal sebelum menyelesaikannya. Jalankan kembali `npm ci` di direktori yang lockfile-nya berubah.
+
+### Startup dan konfigurasi
+
+Jalankan `npm run dev` dari root dan buka URL yang dicetak Vite (umumnya `http://localhost:5173`). Mode lokal dapat langsung dimainkan. Untuk multiplayer, jalankan `npm --prefix server run dev` di terminal kedua.
+
+Backend membaca `HOST` (default `0.0.0.0`) dan `PORT` (default `3001`) dari lingkungan proses. Untuk membatasi backend ke perangkat sendiri:
+
+* PowerShell: `$env:HOST = '127.0.0.1'; $env:PORT = '3001'; npm --prefix server run dev`
+* Linux: `HOST=127.0.0.1 PORT=3001 npm --prefix server run dev`
+
+Buka `http://127.0.0.1:3001/health` untuk memeriksa status dan `http://127.0.0.1:3001/api/rooms` untuk daftar room. URL backend default klien memakai hostname halaman dengan port 3001. Masukkan URL backend lengkap di lobby bila host atau port berbeda. URL pilihan disimpan di browser.
+
+Untuk perangkat kedua di LAN tepercaya, jalankan backend dengan host default, dan jalankan Vite dengan `npm run dev -- --host 0.0.0.0` di Linux atau `npm.cmd run dev -- --host 0.0.0.0` di PowerShell. Buka alamat LAN frontend dari perangkat kedua dan periksa URL backend di lobby. File `.env` lokal diabaikan Git. Skrip backend membaca variabel proses secara langsung dan tidak memuat file `.env` otomatis.
+
+Jika halaman kosong, periksa port yang dicetak Vite dan error console browser, lalu mulai ulang dev server setelah perubahan dependensi. Jika lobby gagal terhubung, periksa URL backend dan endpoint `/health` terlebih dahulu.
+
+Di mode dev, buka `?autoStart=5&tile=0` untuk pratinjau papan. Tambahkan `&testHop=3` untuk membekukan pose animasi pion. Selama pose dibekukan, tombol lempar dadu terkunci. Untuk kembali bermain normal, muat ulang halaman tanpa parameter `testHop`. Pemuatan ulang menginisialisasi sesi lokal baru.
 
 ---
 
 ## Perintah Pengembangan
 
-### Frontend (Root `/opt/KERJAAN/GPT/wni-sims`)
+### Frontend (root repositori)
 
 | Perintah | Deskripsi (`package.json`) |
 | :--- | :--- |
@@ -108,7 +128,7 @@ Berdasarkan `package.json` (root) dan `server/package.json`:
 * **Frontend Production Build (`npm run build`):** Menjalankan `vue-tsc -b && vite build`. Pada verifikasi baseline `8dcaf97`, perintah ini lulus (`exit_code: 0`) dan menghasilkan artefak di `dist/`.
 * **Backend Typecheck & Build (`cd server && npm run typecheck && npm run build`):** Perintah tersedia di `server/package.json`; belum dijalankan ulang dalam sesi dokumentasi `BASE-02`.
 
-> **Catatan Status:** Kelulusan build atau unit test yang dicatat pada baseline `8dcaf97` tidak menjamin hasil pada perubahan kode di masa depan tanpa menjalankan ulang perintah terkait.
+> Integrasi lokal diuji di Windows dengan instalasi dari kedua lockfile, test dan build frontend, typecheck/test/build backend, endpoint lokal, serta pembukaan papan 3D dan lempar dadu di browser. Linux dan LAN lintas perangkat belum diuji.
 
 ---
 
@@ -120,10 +140,14 @@ Aplikasi memisahkan logika aturan domain, data statis, rendering 3D/UI, dan komu
 * [Gameplay Foundation](docs/gameplay-foundation.md) — Kontrak `GameEngine.ts`, fase permainan, transaksi, data papan/properti/kartu, serta batas `PENDING_RULEBOOK`.
 * [Arsitektur Three.js](docs/threejs-architecture.md) — Orkestrasi `WniBoard3D`, geometri pentagon 45 petak, landmark, kamera, *raycasting*, dan pembersihan *resource*.
 * [Arsitektur Multiplayer LAN](docs/multiplayer-architecture.md) — Server Express + Socket.IO, `RoomService`, `GameService`, pemetaan sesi, dan batasan *disconnect/reconnect*.
+* [Rulebook resmi v1.0](docs/rulebook.md) — Aturan yang telah disetujui. Status penerapannya di aplikasi dijelaskan pada Gameplay Foundation.
 
 ---
 
 ## Keterbatasan & Catatan Diketahui
+
+* **Remediasi dependensi tertunda:** `ws@8.21.3` melalui `socket.io-client → engine.io-client` tercatat pada [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) dengan severity High. Rantai ini tercatat di lockfile frontend dan sebagai dependensi pengujian backend. Transport server memakai `ws@8.23.2`, di luar rentang terdampak. Tangani pembaruan dependensi dan verifikasi ulang secara terpisah dari integrasi ini.
+* **Penyempurnaan visual:** Penyesuaian visual papan dan pion ditunda ke BATCH-02.
 
 * **Data Properti & Papan Sementara (`PROVISIONAL`):** `properties.ts` menandai seluruh entri properti dengan `verified: false`, dan `board.ts` menandai petak sisi/non-sudut dengan `verified: false` sampai verifikasi aturan/sumber resmi dilakukan.
 * **Aturan Belum Lengkap (`PENDING_RULEBOOK`):** Efek penuh kartu Takdir/Musibah, mekanik keluar dari penjara, dan aturan kebangkrutan penuh belum sepenuhnya aktif di `GameEngine.ts` (lihat [Gameplay Foundation](docs/gameplay-foundation.md)).

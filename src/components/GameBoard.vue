@@ -13,10 +13,16 @@ const props = defineProps<{
   movementAnimation: PawnMovementAnimation | null;
   propertyStates?: Record<string, PropertyState>;
   activePlayerId?: string | null;
+  dice?: [number, number] | null;
+  phone?: boolean;
 }>();
+const emit = defineEmits<{ landscape: [] }>();
 
 const viewportRef = ref<HTMLElement | null>(null);
 const selectedTileIndex = ref<number | null>(null);
+const isCameraMenuOpen = ref(false);
+const dismissPortraitHint = ref(false);
+const isAmbientEnabled = ref(true);
 
 const selectedTileDetails = computed(() =>
   selectedTileIndex.value === null
@@ -33,6 +39,21 @@ function selectTile(index: number): void {
     selectedTileIndex.value === index ? null : index;
 }
 
+function toggleAmbient(): void {
+  isAmbientEnabled.value = !isAmbientEnabled.value;
+  setAmbientEnabled(isAmbientEnabled.value);
+}
+
+function toggleActiveTileDetails(): void {
+  if (selectedTileIndex.value !== null) {
+    selectedTileIndex.value = null;
+    return;
+  }
+  const active =
+    props.players.find((p) => p.id === props.activePlayerId) ?? props.players[0];
+  selectedTileIndex.value = active ? active.position : 0;
+}
+
 const {
   cameraState,
   hoveredTooltip,
@@ -43,12 +64,14 @@ const {
   loadCameraView,
   resetCameraView,
   zoomBy,
+  setAmbientEnabled,
 } = useGameBoard3D({
   containerRef: viewportRef,
   players: () => props.players,
   movementAnimation: () => props.movementAnimation,
   propertyStates: () => props.propertyStates,
   activePlayerId: () => props.activePlayerId,
+  dice: () => props.dice ?? null,
   selectedTileIndex: () => selectedTileIndex.value,
   onTileSelect: selectTile,
 });
@@ -73,17 +96,81 @@ const orderedIslands = computed(() =>
 
 <template>
   <section class="board-wrapper">
-    <!-- Bilah kontrol kamera 3D (kiri atas) -->
-    <div class="board-controls" aria-label="Kontrol tampilan papan 3D">
+    <!-- Kanvas WebGL 3D penuh layar tanpa distorsi rasio -->
+    <div
+      ref="viewportRef"
+      class="pentagon-board-3d"
+      role="region"
+      aria-label="Papan permainan 3D pentagon lima pulau Indonesia"
+    />
+
+    <!-- Bilah HUD Atas (Board-Centric) -->
+    <header class="hud-topbar" aria-label="Bilah informasi permainan">
+      <div class="hud-topbar-main">
+        <slot name="top-hud" />
+      </div>
+
+      <div class="hud-camera-bar" aria-label="Kontrol cepat kamera 3D">
+        <button
+          type="button"
+          class="hud-icon-btn"
+          title="Perkecil papan"
+          aria-label="Perkecil papan"
+          @click="zoomBy(1.12)"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          class="hud-icon-btn"
+          title="Perbesar papan"
+          aria-label="Perbesar papan"
+          @click="zoomBy(0.88)"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          class="hud-pill-btn"
+          :class="{ 'is-active': isCameraMenuOpen }"
+          :aria-expanded="isCameraMenuOpen"
+          aria-label="Buka pengaturan kamera 3D"
+          @click="isCameraMenuOpen = !isCameraMenuOpen"
+        >
+          <span>Kamera</span>
+          <small>{{ cameraState.viewLabel }}</small>
+        </button>
+        <button
+          type="button"
+          class="hud-pill-btn"
+          :class="{ 'is-active': selectedTileIndex !== null }"
+          :aria-expanded="selectedTileIndex !== null"
+          aria-label="Buka panel detail petak"
+          @click="toggleActiveTileDetails"
+        >
+          <span>Detail</span>
+        </button>
+        <slot name="top-actions" />
+      </div>
+    <!-- Popover Pengaturan Kamera 3D (collapsible agar papan tetap dominan) -->
+    <div
+      v-if="isCameraMenuOpen"
+      class="board-controls-popover"
+      aria-label="Kontrol tampilan papan 3D"
+    >
       <div class="board-controls-top">
         <div class="board-controls-brand">
-          <strong>WNI Simulator 3D</strong>
+          <strong>Kamera 3D</strong>
           <span class="tile-count">{{ board.length }} petak</span>
         </div>
-
-        <span class="view-badge" aria-live="polite">
-          Tampilan: <strong>{{ cameraState.viewLabel }}</strong>
-        </span>
+        <button
+          type="button"
+          class="popover-close-btn"
+          aria-label="Tutup pengaturan kamera"
+          @click="isCameraMenuOpen = false"
+        >
+          ✕
+        </button>
       </div>
 
       <div class="board-controls-row">
@@ -134,19 +221,11 @@ const orderedIslands = computed(() =>
         <button type="button" @click="resetCameraView">Reset</button>
         <button
           type="button"
-          title="Perkecil papan"
-          aria-label="Perkecil papan"
-          @click="zoomBy(1.12)"
+          :class="{ 'is-active': isAmbientEnabled }"
+          :aria-pressed="isAmbientEnabled"
+          @click="toggleAmbient"
         >
-          −
-        </button>
-        <button
-          type="button"
-          title="Perbesar papan"
-          aria-label="Perbesar papan"
-          @click="zoomBy(0.88)"
-        >
-          +
+          Ambien {{ isAmbientEnabled ? "Aktif" : "Mati" }}
         </button>
       </div>
 
@@ -155,14 +234,7 @@ const orderedIslands = computed(() =>
         Scroll/cubit: zoom
       </span>
     </div>
-
-    <!-- Kanvas WebGL 3D -->
-    <div
-      ref="viewportRef"
-      class="pentagon-board-3d"
-      role="region"
-      aria-label="Papan permainan 3D pentagon lima pulau Indonesia"
-    />
+    </header>
 
     <!-- Tooltip Hover Petak -->
     <div
@@ -183,8 +255,8 @@ const orderedIslands = computed(() =>
       @close="selectedTileIndex = null"
     />
 
-    <!-- Legenda pulau dan pemain di pojok kiri bawah -->
-    <div class="board-legends" aria-label="Legenda pulau dan pemain">
+    <!-- Legenda Pulau Ringkas (Pojok Kiri Bawah) -->
+    <div class="board-legends" aria-label="Legenda pulau">
       <div class="island-legend">
         <div
           v-for="island in ISLANDS"
@@ -198,18 +270,42 @@ const orderedIslands = computed(() =>
           <span>{{ island.name }}</span>
         </div>
       </div>
+    </div>
 
-      <div class="player-legend">
-        <div
-          v-for="player in players"
-          :key="player.id"
-          class="legend-item"
-        >
-          <span
-            class="legend-color player-color"
-            :style="{ backgroundColor: player.color }"
-          />
-          <span>{{ player.name }}</span>
+    <!-- Dock Aksi Mengambang di Bawah Tengah -->
+    <div class="hud-bottom-dock">
+      <slot name="bottom-dock" />
+    </div>
+
+    <!-- Anjuran Mode Landscape saat dibuka di HP posisi Portrait -->
+    <div
+      v-if="phone && !dismissPortraitHint"
+      class="portrait-rotate-overlay"
+      role="dialog"
+      aria-label="Anjuran mode landscape"
+    >
+      <div class="portrait-rotate-card">
+        <span class="portrait-rotate-icon" aria-hidden="true">📱↻</span>
+        <strong>Putar HP ke Posisi Landscape</strong>
+        <p>
+          WNI Simulator 3D dirancang untuk mode mendatar (landscape) agar papan
+          pentagon, kartu pemain, dan tombol aksi tampil lega dan nyaman.
+        </p>
+        <div class="portrait-rotate-actions">
+          <button
+            type="button"
+            class="portrait-landscape-btn"
+          @click="emit('landscape')"
+          >
+            Aktifkan Mode Landscape
+          </button>
+          <button
+            type="button"
+            class="portrait-dismiss-btn"
+            @click="dismissPortraitHint = true"
+          >
+            Tetap Lanjut di Portrait
+          </button>
         </div>
       </div>
     </div>
@@ -235,38 +331,131 @@ const orderedIslands = computed(() =>
   position: fixed;
   inset: 0;
   z-index: 1;
-  width: 100vw;
-  height: 100vh;
-  padding-right: 356px;
+  width: 100%;
+  height: 100%;
   touch-action: none;
   user-select: none;
   background:
-    radial-gradient(circle at 42% 44%, #f4faf6 0%, #dcebe2 55%, #cfe2d7 100%);
+    radial-gradient(circle at 50% 50%, #9ad9e6 0%, #55aec4 48%, #2b7b96 100%);
 }
 
-.board-controls {
+.hud-topbar {
   position: fixed;
-  top: 16px;
-  left: 16px;
-  right: 372px;
-  z-index: 25;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.hud-topbar-main,
+.hud-camera-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-topbar-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+@media (max-width: 1100px) {
+  .hud-topbar { flex-wrap: wrap; }
+  .hud-topbar-main { flex-basis: 100%; }
+}
+
+.hud-camera-bar {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border: 1px solid rgb(186 218 206 / 90%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 90%);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 22px rgb(10 42 36 / 12%);
+}
+
+.hud-icon-btn,
+.hud-pill-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid #c2dcd0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #16372a;
+  box-shadow: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-icon-btn {
+  min-width: 30px;
+  justify-content: center;
+  padding: 4px 8px;
+  font-size: 15px;
+}
+
+.hud-pill-btn small {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #e9f5ef;
+  color: #176b50;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.hud-icon-btn:hover,
+.hud-pill-btn:hover,
+.hud-pill-btn.is-active {
+  border-color: #1d6b4a;
+  background: #eef7f2;
+  box-shadow: none;
+}
+
+.hud-pill-btn.is-active {
+  background: #1d6b4a;
+  color: #ffffff;
+}
+
+.hud-pill-btn.is-active small {
+  background: rgb(255 255 255 / 22%);
+  color: #ffffff;
+}
+
+.board-controls-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 35;
+  pointer-events: auto;
+  max-height: 55dvh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  max-width: 720px;
-  padding: 10px 14px;
+  gap: 8px;
+  width: min(440px, calc(100vw - 28px));
+  padding: 12px 14px;
   border: 1px solid rgb(179 207 191 / 92%);
   border-radius: 16px;
-  background: rgb(255 255 255 / 88%);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 10px 26px rgb(12 46 32 / 10%);
+  background: rgb(255 255 255 / 95%);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 14px 34px rgb(10 42 36 / 18%);
 }
 
 .board-controls-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -283,6 +472,20 @@ const orderedIslands = computed(() =>
   letter-spacing: -0.02em;
 }
 
+.popover-close-btn {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 1px solid #cbded1;
+  border-radius: 8px;
+  background: #f5faf7;
+  color: #17382b;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
 .tile-count {
   padding: 3px 9px;
   border-radius: 999px;
@@ -290,19 +493,6 @@ const orderedIslands = computed(() =>
   color: #176b50;
   font-size: 11px;
   font-weight: 800;
-}
-
-.view-badge {
-  padding: 4px 10px;
-  border: 1px solid #cbded1;
-  border-radius: 999px;
-  background: #f5faf7;
-  color: #4b6155;
-  font-size: 11.5px;
-}
-
-.view-badge strong {
-  color: #176b50;
 }
 
 .board-controls-row {
@@ -319,7 +509,7 @@ const orderedIslands = computed(() =>
   font-weight: 700;
 }
 
-.board-controls button {
+.board-controls-popover .board-controls-row button {
   min-width: 30px;
   min-height: 28px;
   padding: 4px 9px;
@@ -334,13 +524,13 @@ const orderedIslands = computed(() =>
   cursor: pointer;
 }
 
-.board-controls button:hover:not(:disabled) {
+.board-controls-popover .board-controls-row button:hover:not(:disabled) {
   border-color: #1d6b4a;
   background: #eef7f2;
   box-shadow: none;
 }
 
-.board-controls button.is-active {
+.board-controls-popover .board-controls-row button.is-active {
   background: #1d6b4a;
   border-color: #1d6b4a;
   color: #ffffff;
@@ -354,14 +544,14 @@ const orderedIslands = computed(() =>
 
 .tile-tooltip {
   position: fixed;
-  z-index: 40;
+  z-index: 45;
   pointer-events: none;
   display: grid;
   gap: 2px;
   padding: 6px 10px;
   border: 1px solid #b3cfbf;
   border-radius: 10px;
-  background: rgb(255 255 255 / 94%);
+  background: rgb(255 255 255 / 95%);
   backdrop-filter: blur(8px);
   box-shadow: 0 8px 20px rgb(12 46 32 / 14%);
   color: #17382b;
@@ -377,81 +567,185 @@ const orderedIslands = computed(() =>
 
 .board-legends {
   position: fixed;
-  left: 16px;
-  bottom: 16px;
+  left: 14px;
+  bottom: 14px;
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  max-width: calc(100vw - 388px);
-  padding: 9px 14px;
+  gap: 8px 12px;
+  padding: 7px 12px;
   border: 1px solid rgb(220 232 224 / 92%);
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgb(255 255 255 / 88%);
   backdrop-filter: blur(10px);
-  box-shadow: 0 8px 22px rgb(12 46 32 / 8%);
+  box-shadow: 0 8px 22px rgb(12 46 32 / 10%);
   pointer-events: none;
 }
 
-.island-legend,
-.player-legend {
+.island-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
-}
-
-.player-legend {
-  padding-left: 14px;
-  border-left: 1px solid #d5e2da;
+  gap: 8px 12px;
 }
 
 .legend-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 5px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .legend-color {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   flex: 0 0 auto;
   border-radius: 3px;
 }
 
-.player-color {
-  border: 2px solid white;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #ccd4ce;
+.hud-bottom-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: calc(100vw - 28px);
+  pointer-events: none;
 }
 
-@media (max-width: 960px) {
-  .board-controls {
-    right: 16px;
-    max-width: none;
+.hud-bottom-dock > * {
+  pointer-events: auto;
+}
+
+.board-wrapper .hud-bottom-dock {
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+.portrait-rotate-overlay {
+  display: none;
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .portrait-rotate-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgb(11 38 30 / 76%);
+    backdrop-filter: blur(8px);
   }
 
-  .pentagon-board-3d {
-    padding-right: 0;
-    padding-bottom: 40vh;
+  .portrait-rotate-card {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    max-width: 320px;
+    padding: 24px 20px;
+    border: 1px solid rgb(186 218 206 / 90%);
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 20px 44px rgb(8 30 24 / 30%);
+    text-align: center;
   }
 
+  .portrait-rotate-icon {
+    font-size: 34px;
+    line-height: 1;
+  }
+
+  .portrait-rotate-card strong {
+    color: var(--color-green-deep);
+    font-size: 16px;
+    font-weight: 900;
+  }
+
+  .portrait-rotate-card p {
+    margin: 0;
+    color: #4f6459;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .portrait-rotate-actions {
+    display: grid;
+    width: 100%;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .portrait-landscape-btn {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  .portrait-dismiss-btn {
+    width: 100%;
+    padding: 8px 14px;
+    border: 1px solid #b3cfbf;
+    border-radius: 10px;
+    background: #f5faf7;
+    color: #17382b;
+    box-shadow: none;
+    font-size: 12px;
+    font-weight: 800;
+  }
+}
+
+@media (max-width: 1100px), (max-height: 540px) and (orientation: landscape) {
   .board-legends {
     display: none;
   }
 }
 
-@media (max-width: 600px) {
-  .board-help,
-  .row-label {
+@media (max-height: 540px) and (orientation: landscape) {
+  .hud-topbar {
+    top: 8px;
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+
+  .hud-camera-bar {
+    padding: 4px 6px;
+    gap: 5px;
+  }
+
+  .hud-pill-btn small {
     display: none;
   }
 
-  .board-controls {
-    padding: 8px 10px;
-    gap: 5px;
+  .hud-bottom-dock {
+    bottom: 8px;
+  }
+
+}
+
+@media (max-width: 760px) {
+  .hud-topbar {
+    flex-wrap: wrap;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  .hud-camera-bar {
+    margin-left: auto;
+  }
+
+  .hud-pill-btn small {
+    display: none;
+  }
+
+  .hud-bottom-dock {
+    bottom: 10px;
+    width: calc(100vw - 16px);
   }
 }
 </style>
