@@ -1,6 +1,7 @@
 import type { PlayerId } from "../types/game";
 
 export const DEFAULT_HOP_DURATION_MS = 150;
+export const DICE_TOSS_DURATION_MS = 620;
 
 const PAWN_SLOT_OFFSETS = [
   { x: 0, y: 0 },

@@ -47,16 +47,15 @@ onUnmounted(() => {
 <template>
   <Teleport to="body">
     <Transition name="tile-popup">
-      <div
+      <aside
         v-if="details"
-        class="tile-popup-backdrop"
-        @click.self="emit('close')"
+        class="tile-side-drawer"
+        aria-label="Panel detail petak"
       >
         <section
           class="tile-inspector"
           :style="{ '--tile-accent': accentColor }"
-          role="dialog"
-          aria-modal="true"
+          role="complementary"
           :aria-label="`Informasi ${details.tile.name}`"
         >
           <div class="tile-inspector__header">
@@ -188,33 +187,37 @@ onUnmounted(() => {
             <p v-else class="occupant-empty">Tidak ada pemain di petak ini.</p>
           </div>
         </section>
-      </div>
+      </aside>
     </Transition>
   </Teleport>
 </template>
 
 <style scoped>
-.tile-popup-backdrop {
+.tile-side-drawer {
   position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgb(12 38 28 / 42%);
-  backdrop-filter: blur(3px);
+  top: 68px;
+  left: 14px;
+  bottom: 84px;
+  z-index: 33;
+  width: min(320px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
 }
 
 .tile-inspector {
-  width: min(100%, 540px);
-  max-height: calc(100vh - 32px);
+  pointer-events: auto;
+  width: 100%;
+  max-height: 100%;
   overflow-y: auto;
-  padding: 20px 22px;
+  overscroll-behavior: contain;
+  padding: 16px 18px;
   border: 1px solid var(--color-border-strong);
-  border-top: 6px solid var(--tile-accent);
-  border-radius: 22px;
-  background: linear-gradient(180deg, #ffffff 0%, #f7fbf8 100%);
-  box-shadow: 0 24px 56px rgb(8 36 25 / 26%);
+  border-top: 5px solid var(--tile-accent);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 95%);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 16px 38px rgb(8 36 25 / 18%);
 }
 
 .tile-inspector__header {
@@ -485,7 +488,16 @@ onUnmounted(() => {
 .tile-popup-enter-from .tile-inspector,
 .tile-popup-leave-to .tile-inspector {
   opacity: 0;
-  transform: scale(0.95) translateY(8px);
+  transform: translateX(-16px);
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .tile-side-drawer {
+    top: 52px;
+    left: 10px;
+    bottom: 66px;
+    width: min(286px, calc(100vw - 20px));
+  }
 }
 
 @media (max-width: 600px) {

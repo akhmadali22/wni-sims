@@ -10,6 +10,28 @@ afterEach(() => {
 });
 
 describe("animated roll orchestration", () => {
+  it("menahan pion di petak asal selama presentasi dadu", async () => {
+    vi.useFakeTimers();
+    const game = useGame({
+      rollDice: () => [1, 1],
+      hopDurationMs: 20,
+      dicePresentationMs: 620,
+      prefersReducedMotion: () => false,
+    });
+    game.startGame(["Ali", "Budi"]);
+    const movement = game.throwDice();
+    await nextTick();
+    expect(game.state.value?.dice).toEqual([1, 1]);
+    await vi.advanceTimersByTimeAsync(619);
+    expect(game.movementAnimation.value?.currentStep).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(game.movementAnimation.value?.currentStep).toBe(1);
+    await vi.runAllTimersAsync();
+    await movement;
+    expect(game.state.value?.players[0].position).toBe(2);
+    expect(game.movementAnimation.value).toBeNull();
+  });
+
   it("menampilkan tepat tujuh hop sebelum posisi authoritative berubah", async () => {
     vi.useFakeTimers();
     const game = useGame({

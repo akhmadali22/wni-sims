@@ -3,6 +3,7 @@ const props = defineProps<{
   dice: [number, number] | null;
   disabled: boolean;
   rolling?: boolean;
+  tossing?: boolean;
 }>();
 
 defineEmits<{
@@ -24,14 +25,7 @@ function hasPip(value: number | undefined, position: number) {
 </script>
 
 <template>
-  <section class="panel dice-panel">
-    <header class="panel-heading">
-      <div>
-        <span class="panel-kicker">Aksi giliran</span>
-        <h2>Lempar Dadu</h2>
-      </div>
-    </header>
-
+  <div class="dice-dock-group">
     <div class="dice-display">
       <div
         v-for="(value, dieIndex) in (dice ?? [undefined, undefined])"
@@ -58,7 +52,7 @@ function hasPip(value: number | undefined, position: number) {
       :disabled="disabled"
       @click="$emit('roll')"
     >
-      {{ props.rolling ? "Pion bergerak…" : "Lempar Dadu" }}
+      {{ props.tossing ? "Dadu melayang…" : props.rolling ? "Pion bergerak…" : "Lempar Dadu" }}
     </button>
-  </section>
+  </div>
 </template>

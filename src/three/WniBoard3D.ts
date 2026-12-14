@@ -31,12 +31,15 @@ export class WniBoard3D {
   private readonly resizeObserver: ResizeObserver;
 
   private animationFrameId: number | null = null;
+  private ambientTimerId: number | null = null;
   private lastTimestampMs = 0;
   private disposed = false;
   private needsRender = true;
   private lastCameraSnapshotKey = "";
   private lastObjectsSyncKey = "";
+  private lastPropertyShadowKey = "";
   private lastSelectedTileIndex: number | null | undefined = undefined;
+  private renderCount = 0;
 
   constructor(container: HTMLElement, callbacks: WniBoard3DCallbacks = {}) {
     this.container = container;
@@ -50,6 +53,10 @@ export class WniBoard3D {
       Math.min(typeof window !== "undefined" ? window.devicePixelRatio : 1, 2),
     );
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.domElement.style.display = "block";
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
@@ -57,14 +64,29 @@ export class WniBoard3D {
     this.container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x9fd8e3, 0.0085);
 
-    // Pencahayaan sesuai prototype wni-simulator-3d_v1_0_0.html
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x7a8f84, 0.95);
+    // Pencahayaan hangat kepulauan dengan bayangan lembut (PCFSoftShadowMap)
+    const hemiLight = new THREE.HemisphereLight(0xf6fcff, 0x3b6e6c, 0.74);
     this.scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.75);
-    dirLight.position.set(8, 18, 12);
+    const dirLight = new THREE.DirectionalLight(0xfff8eb, 1.05);
+    dirLight.position.set(11, 22, 13);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.near = 4;
+    dirLight.shadow.camera.far = 48;
+    dirLight.shadow.camera.left = -15;
+    dirLight.shadow.camera.right = 15;
+    dirLight.shadow.camera.top = 15;
+    dirLight.shadow.camera.bottom = -15;
+    dirLight.shadow.bias = -0.0004;
+    dirLight.shadow.normalBias = 0.025;
     this.scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0xcbe8f0, 0.34);
+    fillLight.position.set(-12, 10, -10);
+    this.scene.add(fillLight);
 
     // Geometri papan pentagon, 45 petak, label pulau, dan kartu tengah
     const builtBoard = buildBoardGeometry(this.registry);
@@ -117,14 +139,16 @@ export class WniBoard3D {
     this.resizeObserver.observe(this.container);
     this.handleResize();
 
-    this.lastTimestampMs = performance.now();
-    this.needsRender = true;
-    this.startLoop();
+    this.markNeedsRender();
   }
 
   markNeedsRender(): void {
     if (!this.disposed) {
       this.needsRender = true;
+      if (this.animationFrameId === null) {
+        this.lastTimestampMs = performance.now();
+        this.animationFrameId = requestAnimationFrame(this.tick);
+      }
     }
   }
 
@@ -174,6 +198,7 @@ export class WniBoard3D {
     propertyStates?: Record<string, PropertyState>;
     activePlayerId?: string | null;
     selectedTileIndex?: number | null;
+    dice?: [number, number] | null;
   }): void {
     const playersKey = params.players
       .map((p) => `${p.id}:${p.position}:${p.color}`)
@@ -190,24 +215,33 @@ export class WniBoard3D {
           .sort()
           .join("|")
       : "";
-    const objectsKey = `${playersKey}##${animKey}##${propsKey}##${params.activePlayerId ?? ""}`;
+    const diceKey = params.dice ? `${params.dice[0]}-${params.dice[1]}` : "none";
+    const objectsKey = `${playersKey}##${animKey}##${propsKey}##${params.activePlayerId ?? ""}##${diceKey}`;
 
     if (objectsKey !== this.lastObjectsSyncKey) {
       this.lastObjectsSyncKey = objectsKey;
+      if (propsKey !== this.lastPropertyShadowKey) {
+        this.lastPropertyShadowKey = propsKey;
+        this.renderer.shadowMap.needsUpdate = true;
+      }
       this.objectsManager.syncProperties(params.propertyStates, params.players);
       this.objectsManager.syncPawns(
         params.players,
         params.movementAnimation,
         params.activePlayerId,
       );
-      this.needsRender = true;
+      this.objectsManager.syncDice(
+        params.dice,
+        params.movementAnimation?.currentStep === 0,
+      );
+      this.markNeedsRender();
     }
 
     const nextSelected = params.selectedTileIndex ?? null;
     if (nextSelected !== this.lastSelectedTileIndex) {
       this.lastSelectedTileIndex = nextSelected;
       this.interactionController.setSelectedTileIndex(nextSelected);
-      this.needsRender = true;
+      this.markNeedsRender();
     }
 
     this.interactionController.syncGameContext(
@@ -221,7 +255,7 @@ export class WniBoard3D {
     if (tileIndex !== this.lastSelectedTileIndex) {
       this.lastSelectedTileIndex = tileIndex;
       this.interactionController.setSelectedTileIndex(tileIndex);
-      this.needsRender = true;
+      this.markNeedsRender();
     }
   }
 
@@ -233,13 +267,12 @@ export class WniBoard3D {
 
     this.renderer.setSize(width, height, false);
     this.cameraController.setAspect(width, height);
-    this.needsRender = true;
+    this.markNeedsRender();
   }
 
-  private startLoop(): void {
-    const tick = (nowMs: number) => {
+  private tick = (nowMs: number): void => {
       if (this.disposed) return;
-      this.animationFrameId = requestAnimationFrame(tick);
+      this.animationFrameId = null;
 
       const deltaSeconds = Math.max(0.001, (nowMs - this.lastTimestampMs) / 1000);
       this.lastTimestampMs = nowMs;
@@ -247,14 +280,53 @@ export class WniBoard3D {
       // Render hanya saat kamera bergerak/bertransisi, pion beranimasi, atau ada perubahan state/interaksi
       const cameraMoving = this.cameraController.update(deltaSeconds);
       const objectsAnimating = this.objectsManager.update(deltaSeconds);
+      const ambientMoved = this.objectsManager.updateAmbient(deltaSeconds);
 
-      if (this.needsRender || cameraMoving || objectsAnimating) {
+      if (this.needsRender || cameraMoving || objectsAnimating || ambientMoved) {
         this.renderer.render(this.scene, this.cameraController.camera);
+        this.renderCount += 1;
         this.needsRender = false;
       }
-    };
+      if ((cameraMoving || objectsAnimating || this.needsRender) && this.animationFrameId === null) {
+        if (this.ambientTimerId !== null) {
+          window.clearTimeout(this.ambientTimerId);
+          this.ambientTimerId = null;
+        }
+        this.animationFrameId = requestAnimationFrame(this.tick);
+      } else if (
+        this.ambientTimerId === null &&
+        this.objectsManager.isAmbientActive() &&
+        typeof document !== "undefined" &&
+        !document.hidden
+      ) {
+        // Throttled ambient pulse (~11 FPS) saat idle agar ekosistem tetap hidup namun hemat GPU
+        this.ambientTimerId = window.setTimeout(() => {
+          this.ambientTimerId = null;
+          if (!this.disposed && !document.hidden) {
+            this.markNeedsRender();
+          }
+        }, 90);
+      }
+  };
 
-    this.animationFrameId = requestAnimationFrame(tick);
+  setAmbientEnabled(enabled: boolean): void {
+    this.objectsManager.setAmbientEnabled(enabled);
+    if (!enabled && this.ambientTimerId !== null) {
+      window.clearTimeout(this.ambientTimerId);
+      this.ambientTimerId = null;
+    } else if (enabled) {
+      this.markNeedsRender();
+    }
+  }
+
+  getRenderStats() {
+    return {
+      renderCount: this.renderCount,
+      calls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+      geometries: this.renderer.info.memory.geometries,
+      textures: this.renderer.info.memory.textures,
+    };
   }
 
   dispose(): void {
@@ -264,6 +336,11 @@ export class WniBoard3D {
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
       this.animationFrameId = null;
+    }
+
+    if (this.ambientTimerId !== null) {
+      window.clearTimeout(this.ambientTimerId);
+      this.ambientTimerId = null;
     }
 
     this.resizeObserver.disconnect();

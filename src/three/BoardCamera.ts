@@ -217,21 +217,17 @@ export class BoardCameraController {
       this.panByPixels(dx / 2, dy / 2);
     }
 
-    if (this.autoRotate || this.viewLabel !== "Bebas") {
-      this.autoRotate = false;
-      this.viewLabel = "Bebas";
-      this.emitState();
-    }
+    this.autoRotate = false;
+    this.viewLabel = "Bebas";
+    this.emitState();
   };
 
   private handleWheel = (event: WheelEvent): void => {
     event.preventDefault();
     this.goal.r = clamp(this.goal.r * (1 + event.deltaY * 0.001), 6, 60);
-    if (this.autoRotate || this.viewLabel !== "Bebas") {
-      this.autoRotate = false;
-      this.viewLabel = "Bebas";
-      this.emitState();
-    }
+    this.autoRotate = false;
+    this.viewLabel = "Bebas";
+    this.emitState();
   };
 
   private bindEvents(): void {
@@ -253,10 +249,11 @@ export class BoardCameraController {
 
   private syncCameraTransform(): void {
     const sinPhi = Math.sin(this.current.ph);
+    const distance = this.current.r / Math.min(1, this.camera.aspect);
     this.camera.position.set(
-      this.current.x + this.current.r * sinPhi * Math.cos(this.current.th),
-      this.current.r * Math.cos(this.current.ph),
-      this.current.z + this.current.r * sinPhi * Math.sin(this.current.th),
+      this.current.x + distance * sinPhi * Math.cos(this.current.th),
+      distance * Math.cos(this.current.ph),
+      this.current.z + distance * sinPhi * Math.sin(this.current.th),
     );
     this.camera.lookAt(this.current.x, 0, this.current.z);
   }
