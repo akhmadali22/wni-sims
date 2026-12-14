@@ -122,6 +122,16 @@ describe("runtime foundation", () => {
       type: "ADVANCE_RESOLUTION",
     });
 
+    expect(state.phase).toBe("resolving_destination");
+    expect(state.pendingDecision?.kind).toBe("buy_property");
+    if (state.pendingDecision?.propertyId) {
+      state = dispatchGameAction(state, {
+        id: "double-skip-property",
+        type: "SKIP_PROPERTY",
+        propertyId: state.pendingDecision.propertyId,
+      });
+    }
+
     expect(state.phase).toBe("resolving_doubles_destiny");
     state = dispatchGameAction(state, {
       id: "double-destiny",

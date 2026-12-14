@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="landmark-menara-siger" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <!-- Unified Board Game Palette & Controlled Gradients -->
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="grad-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+    <linearGradient id="grad-cream" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="65%" stop-color="#F5EFE0"/>
+      <stop offset="100%" stop-color="#E0D6C3"/>
+    </linearGradient>
+    <linearGradient id="grad-stone" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CFD8DC"/>
+      <stop offset="65%" stop-color="#B0BEC5"/>
+      <stop offset="100%" stop-color="#78909C"/>
+    </linearGradient>
+    <linearGradient id="grad-dark-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#455A64"/>
+      <stop offset="100%" stop-color="#263238"/>
+    </linearGradient>
+    <linearGradient id="grad-terracotta" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E64A19"/>
+      <stop offset="100%" stop-color="#BF360C"/>
+    </linearGradient>
+    <linearGradient id="grad-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#43A047"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </linearGradient>
+    <linearGradient id="grad-water" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#0288D1"/>
+    </linearGradient>
+    <linearGradient id="grad-wood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A1887F"/>
+      <stop offset="60%" stop-color="#795548"/>
+      <stop offset="100%" stop-color="#4E342E"/>
+    </linearGradient>
+    <linearGradient id="grad-silver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ECEFF1"/>
+      <stop offset="60%" stop-color="#CFD8DC"/>
+      <stop offset="100%" stop-color="#90A4AE"/>
+    </linearGradient>
+    <style>
+      .outline { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .outline-thin { stroke: #1E293B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .shade { fill: #0F172A; fill-opacity: 0.14; }
+      .highlight { fill: #FFFFFF; fill-opacity: 0.28; }
+      .title-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 800;
+        fill: #1E293B;
+        text-anchor: middle;
+        letter-spacing: 0.5px;
+      }
+      .sub-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        font-size: 13px;
+        fill: #475569;
+        text-anchor: middle;
+        letter-spacing: 1.5px;
+      }
+    </style>
+  </defs>
+
+  <!-- Ground Base Shadow / Plinth -->
+  <g id="menara-siger-ground-base">
+    <ellipse cx="200" cy="468" rx="150" ry="16" fill="#1E293B" fill-opacity="0.16"/>
+    <rect x="44" y="458" width="312" height="12" rx="6" fill="url(#grad-stone)" class="outline"/>
+  </g>
+
+  <!-- Main Landmark Illustration (Occupies ~68% of canvas height: y=62 to y=462) -->
+  <g id="menara-siger-main">
+    <!-- Hilltop Base -->
+    <path d="M54 458 Q200 398 346 458 Z" fill="url(#grad-emerald)" class="outline"/>
+    <rect x="115" y="388" width="170" height="44" rx="4" fill="url(#grad-cream)" class="outline"/>
+    <rect x="135" y="352" width="130" height="36" fill="url(#grad-red)" class="outline"/>
+
+    <!-- Central Observation Spire -->
+    <rect x="184" y="138" width="32" height="214" fill="url(#grad-gold)" class="outline"/>
+    <polygon points="180,138 200,72 220,138" fill="url(#grad-red)" class="outline"/>
+    <line x1="200" y1="56" x2="200" y2="72" class="outline"/>
+
+    <!-- Iconic Siger Crown (9 Symmetrical Sweeping Horns) -->
+    <g id="siger-crown-horns">
+      <!-- Outer Pair -->
+      <path d="M135 352 C92 340 62 292 58 232 C76 276 108 308 148 318 Z" fill="url(#grad-gold)" class="outline"/>
+      <path d="M265 352 C308 340 338 292 342 232 C324 276 292 308 252 318 Z" fill="url(#grad-gold)" class="outline"/>
+      <!-- Second Pair -->
+      <path d="M148 338 C114 316 94 265 96 205 C112 248 134 282 162 296 Z" fill="url(#grad-gold)" class="outline"/>
+      <path d="M252 338 C286 316 306 265 304 205 C288 248 266 282 238 296 Z" fill="url(#grad-gold)" class="outline"/>
+      <!-- Third Pair -->
+      <path d="M162 322 C136 294 126 244 132 184 C144 226 160 258 176 276 Z" fill="url(#grad-gold)" class="outline"/>
+      <path d="M238 322 C264 294 274 244 268 184 C256 226 240 258 224 276 Z" fill="url(#grad-gold)" class="outline"/>
+      <!-- Inner Pair -->
+      <path d="M176 306 C158 276 156 226 164 168 C172 208 180 238 190 256 Z" fill="url(#grad-gold)" class="outline"/>
+      <path d="M224 306 C242 276 244 226 236 168 C228 208 220 238 210 256 Z" fill="url(#grad-gold)" class="outline"/>
+    </g>
+
+    <!-- Red Ornamental Siger Band & Entrance -->
+    <path d="M126 352 Q200 318 274 352 L262 372 Q200 344 138 372 Z" fill="url(#grad-red)" class="outline"/>
+    <circle cx="200" cy="346" r="10" fill="url(#grad-gold)" class="outline-thin"/>
+    <path d="M184 432 V398 A16 16 0 0 1 216 398 V432 Z" fill="#1E293B" class="outline-thin"/>
+  </g>
+</svg>

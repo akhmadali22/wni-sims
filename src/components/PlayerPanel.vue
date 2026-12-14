@@ -17,7 +17,7 @@ defineProps<{
       <span class="player-count">{{ players.length }}</span>
     </header>
 
-    <div class="player-panel-list">
+    <div class="player-list">
       <article
         v-for="player in players"
         :key="player.id"

@@ -36,6 +36,7 @@ export type GamePhase =
   | "checking_game_over"
   | "finished";
 
+
 export interface BoardTile {
   id: string;
   index: number;
@@ -91,6 +92,9 @@ export interface PendingDecision {
   kind: string;
   optionIds: string[];
   source: string;
+  propertyId?: string;
+  tileIndex?: number;
+  price?: number;
 }
 
 export interface PendingPayment {
@@ -163,6 +167,8 @@ export type GameAction =
   | (GameActionBase & { type: "ADVANCE_RESOLUTION" })
   | (GameActionBase & { type: "END_TURN" })
   | (GameActionBase & { type: "END_PRISON_TURN" })
+  | (GameActionBase & { type: "BUY_PROPERTY"; propertyId: string })
+  | (GameActionBase & { type: "SKIP_PROPERTY"; propertyId: string })
   | (GameActionBase & {
       type: "TELEPORT_PLAYER";
       playerId: PlayerId;

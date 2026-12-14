@@ -65,15 +65,21 @@ describe("pawn movement path", () => {
     expect(animation.path).not.toBe(path);
   });
 
-  it("memberi lima slot pion yang berbeda pada petak yang sama", () => {
+  it("menempatkan pion sendirian tepat di center petak", () => {
+    for (let playerIndex = 0; playerIndex < 5; playerIndex += 1) {
+      expect(getPawnSlotOffset(playerIndex, 1, 0)).toEqual({ x: 0, y: 0 });
+    }
+  });
+
+  it("memberi slot pion yang berbeda saat beberapa pion berada pada petak yang sama", () => {
     const offsets = Array.from(
-      { length: 5 },
-      (_, playerIndex) => getPawnSlotOffset(playerIndex),
+      { length: 4 },
+      (_, coOccupantIndex) => getPawnSlotOffset(coOccupantIndex, 4, coOccupantIndex),
     );
 
     expect(
       new Set(offsets.map(({ x, y }) => `${x},${y}`)).size,
-    ).toBe(5);
+    ).toBe(4);
   });
 
   it("menyediakan penempatan pion adaptif yang unik dan tidak bentrok untuk 1-5 pion pada petak sisi", () => {

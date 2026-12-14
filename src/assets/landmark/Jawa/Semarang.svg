@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="landmark-lawang-sewu" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <!-- Unified Board Game Palette & Controlled Gradients -->
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="grad-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+    <linearGradient id="grad-cream" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="65%" stop-color="#F5EFE0"/>
+      <stop offset="100%" stop-color="#E0D6C3"/>
+    </linearGradient>
+    <linearGradient id="grad-stone" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CFD8DC"/>
+      <stop offset="65%" stop-color="#B0BEC5"/>
+      <stop offset="100%" stop-color="#78909C"/>
+    </linearGradient>
+    <linearGradient id="grad-dark-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#455A64"/>
+      <stop offset="100%" stop-color="#263238"/>
+    </linearGradient>
+    <linearGradient id="grad-terracotta" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E64A19"/>
+      <stop offset="100%" stop-color="#BF360C"/>
+    </linearGradient>
+    <linearGradient id="grad-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#43A047"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </linearGradient>
+    <linearGradient id="grad-water" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#0288D1"/>
+    </linearGradient>
+    <linearGradient id="grad-wood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A1887F"/>
+      <stop offset="60%" stop-color="#795548"/>
+      <stop offset="100%" stop-color="#4E342E"/>
+    </linearGradient>
+    <linearGradient id="grad-silver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ECEFF1"/>
+      <stop offset="60%" stop-color="#CFD8DC"/>
+      <stop offset="100%" stop-color="#90A4AE"/>
+    </linearGradient>
+    <style>
+      .outline { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .outline-thin { stroke: #1E293B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .shade { fill: #0F172A; fill-opacity: 0.14; }
+      .highlight { fill: #FFFFFF; fill-opacity: 0.28; }
+      .title-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 800;
+        fill: #1E293B;
+        text-anchor: middle;
+        letter-spacing: 0.5px;
+      }
+      .sub-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        font-size: 13px;
+        fill: #475569;
+        text-anchor: middle;
+        letter-spacing: 1.5px;
+      }
+    </style>
+  </defs>
+
+  <!-- Ground Base Shadow / Plinth -->
+  <g id="lawang-sewu-ground-base">
+    <ellipse cx="200" cy="468" rx="150" ry="16" fill="#1E293B" fill-opacity="0.16"/>
+    <rect x="44" y="458" width="312" height="12" rx="6" fill="url(#grad-stone)" class="outline"/>
+  </g>
+
+  <!-- Main Landmark Illustration (Occupies ~68% of canvas height: y=62 to y=462) -->
+  <g id="lawang-sewu-main">
+    <!-- Main Colonial Facade -->
+    <rect x="64" y="264" width="272" height="194" fill="url(#grad-cream)" class="outline"/>
+    <!-- Terracotta Hip Roof -->
+    <polygon points="56,264 84,224 316,224 344,264" fill="url(#grad-terracotta)" class="outline"/>
+
+    <!-- Twin Iconic Corner Towers -->
+    <g id="lawang-sewu-towers">
+      <!-- Left Tower -->
+      <rect x="86" y="156" width="44" height="108" fill="url(#grad-cream)" class="outline"/>
+      <polygon points="82,156 108,116 134,156" fill="url(#grad-terracotta)" class="outline"/>
+      <path d="M108 116 C100 100 104 88 108 80 C112 88 116 100 108 116 Z" fill="url(#grad-gold)" class="outline-thin"/>
+      <path d="M98 214 V182 A10 10 0 0 1 118 182 V214 Z" fill="#334155" class="outline-thin"/>
+
+      <!-- Right Tower -->
+      <rect x="270" y="156" width="44" height="108" fill="url(#grad-cream)" class="outline"/>
+      <polygon points="266,156 292,116 318,156" fill="url(#grad-terracotta)" class="outline"/>
+      <path d="M292 116 C284 100 288 88 292 80 C296 88 300 100 292 116 Z" fill="url(#grad-gold)" class="outline-thin"/>
+      <path d="M282 214 V182 A10 10 0 0 1 302 182 V214 Z" fill="#334155" class="outline-thin"/>
+    </g>
+
+    <!-- Central Pediment & Rhythmic "Thousand Doors" Arches -->
+    <polygon points="154,264 200,218 246,264" fill="url(#grad-cream)" class="outline"/>
+    <circle cx="200" cy="246" r="10" fill="url(#grad-gold)" class="outline-thin"/>
+
+    <!-- Upper Row of Arches -->
+    <g id="lawang-sewu-arches-top" fill="#334155">
+      <path d="M84 352 V304 A14 14 0 0 1 112 304 V352 Z" class="outline-thin"/>
+      <path d="M126 352 V304 A14 14 0 0 1 154 304 V352 Z" class="outline-thin"/>
+      <path d="M182 352 V298 A18 18 0 0 1 218 298 V352 Z" class="outline-thin"/>
+      <path d="M246 352 V304 A14 14 0 0 1 274 304 V352 Z" class="outline-thin"/>
+      <path d="M288 352 V304 A14 14 0 0 1 316 304 V352 Z" class="outline-thin"/>
+    </g>
+
+    <!-- Lower Row of Arches -->
+    <g id="lawang-sewu-arches-bottom" fill="#1E293B">
+      <path d="M84 458 V392 A14 14 0 0 1 112 392 V458 Z" class="outline-thin"/>
+      <path d="M126 458 V392 A14 14 0 0 1 154 392 V458 Z" class="outline-thin"/>
+      <path d="M180 458 V386 A20 20 0 0 1 220 386 V458 Z" class="outline"/>
+      <path d="M246 458 V392 A14 14 0 0 1 274 392 V458 Z" class="outline-thin"/>
+      <path d="M288 458 V392 A14 14 0 0 1 316 392 V458 Z" class="outline-thin"/>
+    </g>
+  </g>
+</svg>

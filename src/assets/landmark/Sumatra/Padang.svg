@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="landmark-jam-gadang" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <!-- Unified Board Game Palette & Controlled Gradients -->
+    <linearGradient id="grad-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#F57F17"/>
+    </linearGradient>
+    <linearGradient id="grad-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#B71C1C"/>
+    </linearGradient>
+    <linearGradient id="grad-cream" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="65%" stop-color="#F5EFE0"/>
+      <stop offset="100%" stop-color="#E0D6C3"/>
+    </linearGradient>
+    <linearGradient id="grad-stone" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CFD8DC"/>
+      <stop offset="65%" stop-color="#B0BEC5"/>
+      <stop offset="100%" stop-color="#78909C"/>
+    </linearGradient>
+    <linearGradient id="grad-dark-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#455A64"/>
+      <stop offset="100%" stop-color="#263238"/>
+    </linearGradient>
+    <linearGradient id="grad-terracotta" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E64A19"/>
+      <stop offset="100%" stop-color="#BF360C"/>
+    </linearGradient>
+    <linearGradient id="grad-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#43A047"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </linearGradient>
+    <linearGradient id="grad-water" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#0288D1"/>
+    </linearGradient>
+    <linearGradient id="grad-wood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A1887F"/>
+      <stop offset="60%" stop-color="#795548"/>
+      <stop offset="100%" stop-color="#4E342E"/>
+    </linearGradient>
+    <linearGradient id="grad-silver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ECEFF1"/>
+      <stop offset="60%" stop-color="#CFD8DC"/>
+      <stop offset="100%" stop-color="#90A4AE"/>
+    </linearGradient>
+    <style>
+      .outline { stroke: #1E293B; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .outline-thin { stroke: #1E293B; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .shade { fill: #0F172A; fill-opacity: 0.14; }
+      .highlight { fill: #FFFFFF; fill-opacity: 0.28; }
+      .title-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 800;
+        fill: #1E293B;
+        text-anchor: middle;
+        letter-spacing: 0.5px;
+      }
+      .sub-text {
+        font-family: 'Trebuchet MS', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        font-size: 13px;
+        fill: #475569;
+        text-anchor: middle;
+        letter-spacing: 1.5px;
+      }
+    </style>
+  </defs>
+
+  <!-- Ground Base Shadow / Plinth -->
+  <g id="jam-gadang-ground-base">
+    <ellipse cx="200" cy="468" rx="150" ry="16" fill="#1E293B" fill-opacity="0.16"/>
+    <rect x="44" y="458" width="312" height="12" rx="6" fill="url(#grad-stone)" class="outline"/>
+  </g>
+
+  <!-- Main Landmark Illustration (Occupies ~68% of canvas height: y=62 to y=462) -->
+  <g id="jam-gadang-main">
+    <!-- Stepped Garden Base -->
+    <rect x="112" y="424" width="176" height="34" rx="3" fill="url(#grad-stone)" class="outline"/>
+    <rect x="136" y="394" width="128" height="30" rx="2" fill="url(#grad-cream)" class="outline"/>
+
+    <!-- Tapered White Tower Shaft -->
+    <polygon points="154,230 246,230 258,394 142,394" fill="url(#grad-cream)" class="outline"/>
+    <!-- Vertical Corner Pilasters & Shading -->
+    <polygon points="224,230 246,230 258,394 234,394" class="shade"/>
+    <rect x="166" y="255" width="68" height="120" fill="none" class="outline-thin"/>
+    <line x1="200" y1="255" x2="200" y2="375" class="outline-thin"/>
+
+    <!-- Clock Section -->
+    <rect x="148" y="158" width="104" height="72" rx="4" fill="url(#grad-cream)" class="outline"/>
+    <rect x="142" y="226" width="116" height="10" rx="2" fill="url(#grad-terracotta)" class="outline-thin"/>
+    <!-- Clock Face -->
+    <circle cx="200" cy="194" r="28" fill="#FFFFFF" class="outline"/>
+    <circle cx="200" cy="194" r="23" fill="none" stroke="#B71C1C" stroke-width="2"/>
+    <line x1="200" y1="194" x2="200" y2="177" class="outline"/>
+    <line x1="200" y1="194" x2="213" y2="194" class="outline"/>
+    <circle cx="200" cy="194" r="3" fill="#B71C1C"/>
+
+    <!-- Minangkabau Gonjong Roof -->
+    <g id="jam-gadang-gonjong">
+      <path d="M144 158 C126 142 104 114 96 74 C128 104 164 118 200 118 C236 118 272 104 304 74 C296 114 274 142 256 158 Z" fill="url(#grad-terracotta)" class="outline"/>
+      <!-- Upper Spire Gonjong -->
+      <path d="M174 118 C166 102 156 86 152 64 C170 82 186 90 200 90 C214 90 230 82 248 64 C244 86 234 102 226 118 Z" fill="url(#grad-gold)" class="outline"/>
+      <line x1="200" y1="54" x2="200" y2="90" class="outline"/>
+    </g>
+  </g>
+</svg>

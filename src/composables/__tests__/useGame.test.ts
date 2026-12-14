@@ -34,6 +34,9 @@ describe("animated roll orchestration", () => {
     await movement;
 
     expect(game.state.value?.players[0].position).toBe(7);
+    expect(game.state.value?.phase).toBe("resolving_destination");
+    expect(game.pendingPropertyOffer.value?.decision.kind).toBe("buy_property");
+    game.skipPendingProperty();
     expect(game.state.value?.phase).toBe("awaiting_end_turn");
     expect(game.movementAnimation.value).toBeNull();
     expect(game.isAnimatingMovement.value).toBe(false);
@@ -58,6 +61,9 @@ describe("animated roll orchestration", () => {
         entry.message.includes("dadu kembar"),
       ),
     ).toHaveLength(1);
+    if (game.pendingPropertyOffer.value) {
+      game.skipPendingProperty();
+    }
     game.finishTurn();
     expect(game.state.value?.currentPlayerIndex).toBe(1);
     expect(game.state.value?.phase).toBe("awaiting_roll");
@@ -137,6 +143,9 @@ describe("animated roll orchestration", () => {
 
     expect(game.movementAnimation.value).toBeNull();
     expect(game.state.value?.players[0].position).toBe(12);
+    expect(game.state.value?.phase).toBe("resolving_destination");
+    expect(game.pendingPropertyOffer.value?.decision.kind).toBe("buy_property");
+    game.skipPendingProperty();
     expect(game.state.value?.phase).toBe("awaiting_end_turn");
   });
 });
