@@ -7,7 +7,10 @@ import {
   type PawnMovementAnimation,
 } from "../animation/pawnMovement";
 import { board } from "../data/board";
-import { getPropertyDefinitionForTile } from "../engine/GameEngine";
+import {
+  getPropertyDefinitionForTile,
+  validateBoardAndEconomyCompatibility,
+} from "../engine/GameEngine";
 import {
   createLanSocket,
   emitWithAck,
@@ -245,6 +248,13 @@ export function useMultiplayer(dicePresentationMs = 0) {
     nextState: GameState,
     nextActiveRoomPlayerId?: string | null,
   ): void {
+    try {
+      validateBoardAndEconomyCompatibility(nextState);
+    } catch (err) {
+      actionError.value =
+        err instanceof Error ? err.message : "Versi papan atau ekonomi tidak kompatibel.";
+      return;
+    }
     const prevState = gameState.value;
     if (prevState && nextState.revision < prevState.revision) return;
     if (nextActiveRoomPlayerId !== undefined) {
@@ -485,6 +495,7 @@ export function useMultiplayer(dicePresentationMs = 0) {
     playerName: string;
     roomName: string;
     maxPlayers: number;
+    avatarId?: string;
   }): Promise<boolean> {
     actionError.value = "";
     isSubmitting.value = true;
@@ -493,7 +504,7 @@ export function useMultiplayer(dicePresentationMs = 0) {
       if (!ok || !socket) return false;
 
       const res = await emitWithAck<
-        { playerName: string; roomName: string; maxPlayers: number },
+        { playerName: string; roomName: string; maxPlayers: number; avatarId?: string },
         RoomSessionData
       >(socket, "room:create", input);
 
@@ -521,6 +532,7 @@ export function useMultiplayer(dicePresentationMs = 0) {
   async function joinRoom(input: {
     code: string;
     playerName: string;
+    avatarId?: string;
   }): Promise<boolean> {
     actionError.value = "";
     isSubmitting.value = true;
@@ -529,7 +541,7 @@ export function useMultiplayer(dicePresentationMs = 0) {
       if (!ok || !socket) return false;
 
       const res = await emitWithAck<
-        { code: string; playerName: string },
+        { code: string; playerName: string; avatarId?: string },
         RoomSessionData & { reconnected: boolean }
       >(socket, "room:join", input);
 
@@ -695,6 +707,78 @@ export function useMultiplayer(dicePresentationMs = 0) {
     return sendGameAction({ type: "END_PRISON_TURN" });
   }
 
+  function buildMultiplayerHouse(propertyId: string) {
+    return sendGameAction({ type: "BUILD_HOUSE", propertyId });
+  }
+
+  function finishMultiplayerHousing() {
+    return sendGameAction({ type: "FINISH_HOUSING" });
+  }
+
+  function useMultiplayerToll(destination: number) {
+    return sendGameAction({ type: "USE_TOLL", destination });
+  }
+
+  function skipMultiplayerToll() {
+    return sendGameAction({ type: "SKIP_TOLL" });
+  }
+
+  function useMultiplayerProtectionItem(cardId: string) {
+    return sendGameAction({ type: "USE_PROTECTION_ITEM", cardId });
+  }
+
+  function skipMultiplayerProtectionItem() {
+    return sendGameAction({ type: "SKIP_PROTECTION_ITEM" });
+  }
+
+  function liquidateMultiplayerAsset(propertyId: string, mode: "house" | "property") {
+    return sendGameAction({ type: "LIQUIDATE_ASSET", propertyId, mode });
+  }
+
+  function declareMultiplayerBankruptcy() {
+    return sendGameAction({ type: "DECLARE_BANKRUPTCY" });
+  }
+
+  function payMultiplayerPrisonBail() {
+    return sendGameAction({ type: "PAY_PRISON_BAIL" });
+  }
+
+  function rollMultiplayerPrisonEscape() {
+    return sendGameAction({ type: "ROLL_PRISON_ESCAPE" });
+  }
+
+  function drawMultiplayerCard() {
+    return sendGameAction({ type: "DRAW_CARD" });
+  }
+
+  function rollMultiplayerDisasterDie() {
+    return sendGameAction({ type: "ROLL_DISASTER_DIE" });
+  }
+
+  function rollMultiplayerDestinyDie() {
+    return sendGameAction({ type: "ROLL_DESTINY_DIE" });
+  }
+
+  function useMultiplayerShortcutTicket(destination: number) {
+    return sendGameAction({ type: "USE_SHORTCUT_TICKET", destination });
+  }
+
+  function skipMultiplayerShortcutTicket() {
+    return sendGameAction({ type: "SKIP_SHORTCUT_TICKET" });
+  }
+
+  function useMultiplayerPungliExemption() {
+    return sendGameAction({ type: "USE_PUNGLI_EXEMPTION" });
+  }
+
+  function skipMultiplayerPungliExemption() {
+    return sendGameAction({ type: "SKIP_PUNGLI_EXEMPTION" });
+  }
+
+  function useMultiplayerJailEscapeCard() {
+    return sendGameAction({ type: "USE_JAIL_ESCAPE_CARD" });
+  }
+
   function getSocket(): Socket | null {
     return socket;
   }
@@ -746,6 +830,24 @@ export function useMultiplayer(dicePresentationMs = 0) {
     skipMultiplayerProperty,
     finishMultiplayerTurn,
     finishMultiplayerPrisonTurn,
+    buildMultiplayerHouse,
+    finishMultiplayerHousing,
+    useMultiplayerToll,
+    skipMultiplayerToll,
+    useMultiplayerProtectionItem,
+    skipMultiplayerProtectionItem,
+    liquidateMultiplayerAsset,
+    declareMultiplayerBankruptcy,
+    payMultiplayerPrisonBail,
+    rollMultiplayerPrisonEscape,
+    drawMultiplayerCard,
+    rollMultiplayerDisasterDie,
+    rollMultiplayerDestinyDie,
+    useMultiplayerShortcutTicket,
+    skipMultiplayerShortcutTicket,
+    useMultiplayerPungliExemption,
+    skipMultiplayerPungliExemption,
+    useMultiplayerJailEscapeCard,
     getSocket,
   };
 }

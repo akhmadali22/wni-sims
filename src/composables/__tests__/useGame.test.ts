@@ -32,10 +32,10 @@ describe("animated roll orchestration", () => {
     expect(game.movementAnimation.value).toBeNull();
   });
 
-  it("menampilkan tepat tujuh hop sebelum posisi authoritative berubah", async () => {
+  it("menampilkan tepat lima hop sebelum posisi authoritative berubah", async () => {
     vi.useFakeTimers();
     const game = useGame({
-      rollDice: () => [3, 4],
+      rollDice: () => [2, 3],
       hopDurationMs: 20,
       prefersReducedMotion: () => false,
     });
@@ -47,7 +47,7 @@ describe("animated roll orchestration", () => {
     expect(game.isAnimatingMovement.value).toBe(true);
 
     await nextTick();
-    for (let step = 1; step <= 7; step += 1) {
+    for (let step = 1; step <= 5; step += 1) {
       expect(game.movementAnimation.value?.currentStep).toBe(step);
       expect(game.movementAnimation.value?.currentTile).toBe(step);
       expect(game.state.value?.players[0].position).toBe(0);
@@ -55,7 +55,7 @@ describe("animated roll orchestration", () => {
     }
     await movement;
 
-    expect(game.state.value?.players[0].position).toBe(7);
+    expect(game.state.value?.players[0].position).toBe(5);
     expect(game.state.value?.phase).toBe("resolving_destination");
     expect(game.pendingPropertyOffer.value?.decision.kind).toBe("buy_property");
     game.skipPendingProperty();
@@ -85,6 +85,12 @@ describe("animated roll orchestration", () => {
     ).toHaveLength(1);
     if (game.pendingPropertyOffer.value) {
       game.skipPendingProperty();
+    }
+    if (game.state.value?.pendingDecision?.kind === "draw_card") {
+      game.drawCard();
+    }
+    if (game.state.value?.pendingDecision?.kind === "roll_destiny_die") {
+      game.rollDestinyDie();
     }
     game.finishTurn();
     expect(game.state.value?.currentPlayerIndex).toBe(1);
@@ -137,14 +143,14 @@ describe("animated roll orchestration", () => {
 
   it("reduced motion langsung sinkron ke tujuan authoritative", async () => {
     const game = useGame({
-      rollDice: () => [5, 6],
+      rollDice: () => [4, 5],
       prefersReducedMotion: () => true,
     });
     game.startGame(["Ali", "Budi"]);
 
     await game.throwDice();
 
-    expect(game.state.value?.players[0].position).toBe(11);
+    expect(game.state.value?.players[0].position).toBe(9);
     expect(game.state.value?.phase).toBe("awaiting_end_turn");
     expect(game.movementAnimation.value).toBeNull();
   });
@@ -152,7 +158,7 @@ describe("animated roll orchestration", () => {
   it("pembatalan menyelesaikan movement dan tidak meninggalkan lock", async () => {
     vi.useFakeTimers();
     const game = useGame({
-      rollDice: () => [6, 6],
+      rollDice: () => [4, 6],
       hopDurationMs: 20,
       prefersReducedMotion: () => false,
     });
@@ -164,7 +170,7 @@ describe("animated roll orchestration", () => {
     await movement;
 
     expect(game.movementAnimation.value).toBeNull();
-    expect(game.state.value?.players[0].position).toBe(12);
+    expect(game.state.value?.players[0].position).toBe(10);
     expect(game.state.value?.phase).toBe("resolving_destination");
     expect(game.pendingPropertyOffer.value?.decision.kind).toBe("buy_property");
     game.skipPendingProperty();

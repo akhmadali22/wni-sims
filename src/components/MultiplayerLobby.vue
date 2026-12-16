@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import { MAX_PLAYERS, MIN_PLAYERS } from "../config/game";
 import type { ConnectionStatus } from "../composables/useMultiplayer";
 import type { GameRoom, RoomSummary } from "../types/multiplayer";
+import PawnPicker from "./PawnPicker.vue";
 
 const props = defineProps<{
   serverUrl: string;
@@ -23,9 +24,9 @@ const emit = defineEmits<{
   connect: [url: string];
   refreshRooms: [];
   createRoom: [
-    payload: { playerName: string; roomName: string; maxPlayers: number },
+    payload: { playerName: string; roomName: string; maxPlayers: number; avatarId?: string },
   ];
-  joinRoom: [payload: { code: string; playerName: string }];
+  joinRoom: [payload: { code: string; playerName: string; avatarId?: string }];
   leaveRoom: [];
   toggleReady: [ready: boolean];
   startRoom: [];
@@ -37,9 +38,11 @@ const activeTab = ref<"create" | "join">("create");
 const createPlayerName = ref("");
 const createRoomName = ref("");
 const createMaxPlayers = ref(MAX_PLAYERS);
+const createAvatarId = ref("0");
 
 const joinPlayerName = ref("");
 const joinCode = ref("");
+const joinAvatarId = ref("1");
 
 onMounted(() => {
   emit("connect", serverInput.value);
@@ -54,6 +57,7 @@ function handleCreateSubmit() {
     playerName: createPlayerName.value,
     roomName: createRoomName.value,
     maxPlayers: createMaxPlayers.value,
+    avatarId: createAvatarId.value,
   });
 }
 
@@ -61,6 +65,7 @@ function handleJoinSubmit() {
   emit("joinRoom", {
     code: joinCode.value.trim().toUpperCase(),
     playerName: joinPlayerName.value,
+    avatarId: joinAvatarId.value,
   });
 }
 
@@ -320,6 +325,15 @@ function isSelfReady(): boolean {
           </select>
         </div>
 
+        <div class="field-group">
+          <label>Pilih Figur Pion 3D</label>
+          <PawnPicker
+            v-model="createAvatarId"
+            base-color="#e74c3c"
+            player-label="Host"
+          />
+        </div>
+
         <button type="submit" :disabled="isSubmitting">
           {{ isSubmitting ? "Membuat Room..." : "Buat Room & Masuk Lobby" }}
         </button>
@@ -352,6 +366,15 @@ function isSelfReady(): boolean {
               placeholder="Contoh: A7K9P2"
               class="code-input"
               autocomplete="off"
+            />
+          </div>
+
+          <div class="field-group">
+            <label>Pilih Figur Pion 3D</label>
+            <PawnPicker
+              v-model="joinAvatarId"
+              base-color="#3498db"
+              player-label="Pemain"
             />
           </div>
 

@@ -30,33 +30,33 @@ export interface IslandDefinition {
 export const ISLANDS: IslandDefinition[] = [
   {
     name: "Papua",
-    side: 0,
+    side: 2,
     color: "#3478b8",
     lightColor: "#e4f0fc",
+  },
+  {
+    name: "Sulawesi",
+    side: 3,
+    color: "#d97732",
+    lightColor: "#fff0e3",
+  },
+  {
+    name: "Kalimantan",
+    side: 4,
+    color: "#287a4b",
+    lightColor: "#e1f2e6",
+  },
+  {
+    name: "Sumatra",
+    side: 0,
+    color: "#c49a20",
+    lightColor: "#fff5d1",
   },
   {
     name: "Jawa",
     side: 1,
     color: "#cf4949",
     lightColor: "#fde8e8",
-  },
-  {
-    name: "Sumatra",
-    side: 2,
-    color: "#c49a20",
-    lightColor: "#fff5d1",
-  },
-  {
-    name: "Kalimantan",
-    side: 3,
-    color: "#287a4b",
-    lightColor: "#e1f2e6",
-  },
-  {
-    name: "Sulawesi",
-    side: 4,
-    color: "#d97732",
-    lightColor: "#fff0e3",
   },
 ];
 
@@ -94,72 +94,71 @@ interface ReferenceTile {
 }
 
 /**
- * Transkripsi visual dari foto papan fisik yang diberikan pengguna.
- * Urutan mengikuti traversal dari corner awal menuju corner akhir tiap sisi.
- * Nama, posisi, dan landmark tetap provisional sampai dicocokkan dengan
- * kartu properti/rulebook asli, sehingga seluruh entri tetap `verified: false`.
+ * Tata letak papan digital kanonik BATCH-03 (urutan pulau Papua -> Sulawesi -> Kalimantan -> Sumatra -> Jawa,
+ * dengan properti diurutkan berdasarkan harga beli V4 menaik di tiap pulau).
+ * Reconciled upstream IKN & Solo dari commit edef389.
  */
-const IMAGE_REFERENCE_LAYOUT: Record<
+const CANONICAL_BOARD_LAYOUT: Record<
   IslandName,
   readonly ReferenceTile[]
 > = {
-  Sumatra: [
-    { name: "Aceh", type: "property", landmark: "Masjid Raya Baiturrahman", symbol: "🕌" },
-    { name: "Medan", type: "property", landmark: "Istana Maimun", symbol: "🏛" },
+  Papua: [
+    { name: "Merauke", type: "property", landmark: "Monumen Kapsul Waktu", symbol: "⬡" },
+    { name: "Manokwari", type: "property", landmark: "Tugu Injil", symbol: "†" },
+    { name: "Takdir", type: "destiny", symbol: "✦" },
+    { name: "Sorong", type: "property", landmark: "Tugu Merah Putih", symbol: "⚑" },
+    { name: "Timika", type: "property", landmark: "Kuala Kencana", symbol: "♧" },
+    { name: "Jayapura", type: "property", landmark: "Jembatan Youtefa", symbol: "⌁" },
     { name: "Tol", type: "toll", symbol: "↔" },
-    { name: "Lampung", type: "property", landmark: "Menara Siger", symbol: "♛" },
-    { name: "Padang", type: "property", landmark: "Jam Gadang", symbol: "◷" },
-    { name: "Takdir", type: "destiny", symbol: "✦" },
-    { name: "Batam", type: "property", landmark: "Jembatan Barelang", symbol: "⌁" },
-    { name: "Tilang", type: "ticket", symbol: "▣" },
-  ],
-  Kalimantan: [
-    { name: "Banjarmasin", type: "property", landmark: "Masjid Sultan Suriansyah", symbol: "🕌" },
-    { name: "Takdir", type: "destiny", symbol: "✦" },
-    { name: "Pontianak", type: "property", landmark: "Tugu Khatulistiwa", symbol: "◎" },
     { name: "Musibah", type: "disaster", symbol: "!" },
-    { name: "Tol", type: "toll", symbol: "↔" },
-    { name: "Samarinda", type: "property", landmark: "Jembatan Mahakam", symbol: "⌁" },
-    { name: "Balikpapan", type: "property", landmark: "Beruang Madu", symbol: "◆" },
-    { name: "Palangkaraya", type: "property", landmark: "Tugu Soekarno", symbol: "▲" },
   ],
   Sulawesi: [
-    { name: "Makassar", type: "property", landmark: "Kapal Pinisi", symbol: "⛵" },
+    { name: "Gorontalo", type: "property", landmark: "Menara Keagungan Limboto", symbol: "♜" },
     { name: "Musibah", type: "disaster", symbol: "!" },
     { name: "Tol", type: "toll", symbol: "↔" },
     { name: "Palu", type: "property", landmark: "Jembatan Palu IV", symbol: "⌁" },
     { name: "Kendari", type: "property", landmark: "Tugu Persatuan", symbol: "◇" },
     { name: "Takdir", type: "destiny", symbol: "✦" },
-    { name: "Gorontalo", type: "property", landmark: "Menara Keagungan Limboto", symbol: "♜" },
     { name: "Manado", type: "property", landmark: "Monumen Yesus Memberkati", symbol: "†" },
+    { name: "Makassar", type: "property", landmark: "Kapal Pinisi", symbol: "⛵" },
   ],
-  Papua: [
-    { name: "Merauke", type: "property", landmark: "Monumen Kapsul Waktu", symbol: "⬡" },
-    { name: "Timika", type: "property", landmark: "Kuala Kencana", symbol: "♧" },
+  Kalimantan: [
+    { name: "IKN", type: "property", landmark: "Istana Negara IKN", symbol: "🏛" },
     { name: "Takdir", type: "destiny", symbol: "✦" },
-    { name: "Jayapura", type: "property", landmark: "Jembatan Youtefa", symbol: "⌁" },
-    { name: "Manokwari", type: "property", landmark: "Tugu Injil", symbol: "†" },
-    { name: "Sorong", type: "property", landmark: "Tugu Merah Putih", symbol: "⚑" },
-    { name: "Tol", type: "toll", symbol: "↔" },
+    { name: "Palangkaraya", type: "property", landmark: "Tugu Soekarno", symbol: "▲" },
     { name: "Musibah", type: "disaster", symbol: "!" },
+    { name: "Tol", type: "toll", symbol: "↔" },
+    { name: "Pontianak", type: "property", landmark: "Tugu Khatulistiwa", symbol: "◎" },
+    { name: "Samarinda", type: "property", landmark: "Jembatan Mahakam", symbol: "⌁" },
+    { name: "Balikpapan", type: "property", landmark: "Beruang Madu", symbol: "◆" },
+  ],
+  Sumatra: [
+    { name: "Lampung", type: "property", landmark: "Menara Siger", symbol: "♛" },
+    { name: "Aceh", type: "property", landmark: "Masjid Raya Baiturrahman", symbol: "🕌" },
+    { name: "Tol", type: "toll", symbol: "↔" },
+    { name: "Padang", type: "property", landmark: "Jam Gadang", symbol: "◷" },
+    { name: "Medan", type: "property", landmark: "Istana Maimun", symbol: "🏛" },
+    { name: "Takdir", type: "destiny", symbol: "✦" },
+    { name: "Batam", type: "property", landmark: "Jembatan Barelang", symbol: "⌁" },
+    { name: "Tilang", type: "ticket", symbol: "▣" },
   ],
   Jawa: [
-    { name: "Jakarta", type: "property", landmark: "Monumen Nasional", symbol: "♜" },
+    { name: "Solo", type: "property", landmark: "Keraton Surakarta", symbol: "▥" },
     { name: "Bandung", type: "property", landmark: "Gedung Sate", symbol: "♛" },
     { name: "Musibah", type: "disaster", symbol: "!" },
-    { name: "Semarang", type: "property", landmark: "Lawang Sewu", symbol: "▥" },
+    { name: "Surabaya", type: "property", landmark: "Patung Suro dan Boyo", symbol: "≈" },
     { name: "Takdir", type: "destiny", symbol: "✦" },
     { name: "Yogyakarta", type: "property", landmark: "Tugu Yogyakarta", symbol: "♜" },
     { name: "Musibah", type: "disaster", symbol: "!" },
-    { name: "Surabaya", type: "property", landmark: "Patung Suro dan Boyo", symbol: "≈" },
+    { name: "Jakarta", type: "property", landmark: "Monumen Nasional", symbol: "♜" },
   ],
 };
 
 const SIDE_SEGMENTS: SideSegment[] = [
-  { island: "Sumatra", side: 2, startIndex: 1 },
-  { island: "Kalimantan", side: 3, startIndex: 10 },
-  { island: "Sulawesi", side: 4, startIndex: 19 },
-  { island: "Papua", side: 0, startIndex: 28 },
+  { island: "Papua", side: 2, startIndex: 1 },
+  { island: "Sulawesi", side: 3, startIndex: 10 },
+  { island: "Kalimantan", side: 4, startIndex: 19 },
+  { island: "Sumatra", side: 0, startIndex: 28 },
   { island: "Jawa", side: 1, startIndex: 37 },
 ];
 
@@ -200,7 +199,7 @@ export const board: BoardTile[] = Array.from(
     }
 
     const sidePosition = index - segment.startIndex;
-    const referenceTile = IMAGE_REFERENCE_LAYOUT[segment.island][sidePosition];
+    const referenceTile = CANONICAL_BOARD_LAYOUT[segment.island][sidePosition];
 
     if (!referenceTile) {
       throw new Error(

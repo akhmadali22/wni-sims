@@ -109,6 +109,7 @@ export class RoomService {
       players: room.players.map((player) => ({
         id: player.id,
         name: player.name,
+        avatarId: player.avatarId,
         isHost: player.isHost,
         connected: player.connected,
         ready: player.ready,
@@ -121,7 +122,7 @@ export class RoomService {
 
   createRoom(
     socketId: string,
-    input: { playerName: string; roomName: string; maxPlayers?: number },
+    input: { playerName: string; roomName: string; maxPlayers?: number; avatarId?: string },
   ): RoomSessionData {
     this.leaveBySocket(socketId);
 
@@ -139,6 +140,7 @@ export class RoomService {
       socketId,
       sessionToken,
       name: playerName,
+      avatarId: input.avatarId,
       isHost: true,
       connected: true,
       ready: false,
@@ -168,7 +170,7 @@ export class RoomService {
 
   joinRoom(
     socketId: string,
-    input: { code: string; playerName: string; sessionToken?: string },
+    input: { code: string; playerName: string; sessionToken?: string; avatarId?: string },
   ): {
     session: RoomSessionData;
     reconnected: boolean;
@@ -244,6 +246,7 @@ export class RoomService {
       socketId,
       sessionToken,
       name: playerName,
+      avatarId: input.avatarId,
       isHost: false,
       connected: true,
       ready: false,

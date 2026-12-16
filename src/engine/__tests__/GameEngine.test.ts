@@ -162,7 +162,32 @@ describe("GameEngine", () => {
       5_000_000,
     );
 
-    const nextState = applyRoll(state, [3, 3]);
+    let nextState = applyRoll(state, [3, 3]);
+    if (nextState.pendingDecision?.kind === "buy_property" && nextState.pendingDecision.propertyId) {
+      nextState = dispatchGameAction(nextState, {
+        id: "skip-double-prop",
+        type: "SKIP_PROPERTY",
+        propertyId: nextState.pendingDecision.propertyId,
+      });
+    }
+    if (nextState.phase === "resolving_doubles_destiny") {
+      nextState = dispatchGameAction(nextState, {
+        id: "resolve-double-destiny",
+        type: "ADVANCE_RESOLUTION",
+      });
+    }
+    if (nextState.pendingDecision?.kind === "draw_card") {
+      nextState = dispatchGameAction(nextState, {
+        id: "draw-double-destiny",
+        type: "DRAW_CARD",
+      });
+    }
+    if (nextState.pendingDecision?.kind === "roll_destiny_die") {
+      nextState = dispatchGameAction(nextState, {
+        id: "draw-double-destiny-die",
+        type: "ROLL_DESTINY_DIE",
+      });
+    }
 
     expect(nextState.dice).toEqual([3, 3]);
     expect(nextState.phase).toBe("awaiting_end_turn");
@@ -193,7 +218,7 @@ describe("GameEngine", () => {
       5_000_000,
     );
 
-    let afterP1 = applyRoll(state, [1, 2]);
+    let afterP1 = applyRoll(state, [2, 3]);
     if (afterP1.pendingDecision?.kind === "buy_property" && afterP1.pendingDecision.propertyId) {
       afterP1 = dispatchGameAction(afterP1, {
         id: "skip-p1-decision",

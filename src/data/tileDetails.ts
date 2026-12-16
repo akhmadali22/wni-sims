@@ -8,6 +8,7 @@ export interface TilePropertyDetails {
   ownerColor: string | null;
   housingLevelLabel: string;
   currentRent: number;
+  isConvertedTol: boolean;
 }
 
 export interface TileDetails {
@@ -122,6 +123,7 @@ export function getTileDetails(
     const housingLevel = state?.housingLevel ?? 0;
     const housingLevelLabel =
       HOUSING_LABELS[Math.min(housingLevel, HOUSING_LABELS.length - 1)];
+    const isConvertedTol = state?.isConvertedTol ?? false;
 
     return {
       tile,
@@ -133,9 +135,11 @@ export function getTileDetails(
       ]
         .filter(Boolean)
         .join(" · "),
-      description: tile.landmark
-        ? `Kota ${tile.name} dengan ikon ${tile.landmark}. Dapat dibeli dan dikembangkan menjadi hunian Subsidi hingga OKB.`
-        : `Properti kota ${tile.name} yang dapat dibeli dan dikembangkan oleh pemain.`,
+      description: isConvertedTol
+        ? `Kota ${tile.name} telah dikonversi menjadi jalur Tol. Pemain yang mendarat membayar tarif Tol Rp500.000 ke negara.`
+        : tile.landmark
+          ? `Kota ${tile.name} dengan ikon ${tile.landmark}. Dapat dibeli dan dikembangkan menjadi hunian Subsidi hingga OKB.`
+          : `Properti kota ${tile.name} yang dapat dibeli dan dikembangkan oleh pemain.`,
       property: definition
         ? {
             definition,
@@ -143,6 +147,7 @@ export function getTileDetails(
             ownerColor,
             housingLevelLabel,
             currentRent: getCurrentRent(definition, housingLevel),
+            isConvertedTol,
           }
         : null,
       occupants,

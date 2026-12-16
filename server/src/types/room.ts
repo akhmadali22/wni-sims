@@ -5,6 +5,7 @@ export interface RoomPlayer {
   socketId: string | null;
   sessionToken: string;
   name: string;
+  avatarId?: string;
   isHost: boolean;
   connected: boolean;
   ready: boolean;
@@ -13,6 +14,7 @@ export interface RoomPlayer {
 export interface PublicRoomPlayer {
   id: string;
   name: string;
+  avatarId?: string;
   isHost: boolean;
   connected: boolean;
   ready: boolean;

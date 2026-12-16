@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import PawnPicker from "./PawnPicker.vue";
 
 import {
   DEFAULT_INITIAL_CASH,
@@ -7,24 +8,38 @@ import {
   MIN_PLAYERS,
 } from "../config/game";
 
+const PLAYER_COLORS = [
+  "#e74c3c",
+  "#3498db",
+  "#2ecc71",
+  "#f1c40f",
+  "#9b59b6",
+];
+
 const emit = defineEmits<{
-  start: [playerNames: string[]];
+  start: [playerNames: string[], avatarIds: string[]];
 }>();
 
 const playerNames = ref<string[]>(
   Array.from({ length: MIN_PLAYERS }, () => ""),
 );
+const playerAvatars = ref<string[]>(
+  Array.from({ length: MIN_PLAYERS }, (_, i) => String(i % 24)),
+);
 const errorMessage = ref("");
 
 function addPlayer() {
   if (playerNames.value.length < MAX_PLAYERS) {
+    const nextIdx = playerNames.value.length;
     playerNames.value.push("");
+    playerAvatars.value.push(String(nextIdx % 24));
   }
 }
 
 function removePlayer(index: number) {
   if (playerNames.value.length > MIN_PLAYERS) {
     playerNames.value.splice(index, 1);
+    playerAvatars.value.splice(index, 1);
   }
 }
 
@@ -35,7 +50,7 @@ function submit() {
     return;
   }
   errorMessage.value = "";
-  emit("start", names);
+  emit("start", names, playerAvatars.value.slice(0, names.length));
 }
 </script>
 
@@ -54,24 +69,31 @@ function submit() {
         :key="index"
         class="player-input"
       >
-        <span class="setup-player-number">{{ index + 1 }}</span>
-        <label :for="`player-name-${index}`">Pemain {{ index + 1 }}</label>
-        <input
-          :id="`player-name-${index}`"
-          v-model="playerNames[index]"
-          type="text"
-          required
-          maxlength="40"
-          autocomplete="off"
+        <div class="player-input-head">
+          <span class="setup-player-number">{{ index + 1 }}</span>
+          <label :for="`player-name-${index}`">Pemain {{ index + 1 }}</label>
+          <input
+            :id="`player-name-${index}`"
+            v-model="playerNames[index]"
+            type="text"
+            required
+            maxlength="40"
+            autocomplete="off"
+          />
+          <button
+            v-if="playerNames.length > MIN_PLAYERS"
+            type="button"
+            class="secondary-button"
+            @click="removePlayer(index)"
+          >
+            Hapus
+          </button>
+        </div>
+        <PawnPicker
+          v-model="playerAvatars[index]"
+          :base-color="PLAYER_COLORS[index] ?? '#3498db'"
+          :player-label="`Pemain ${index + 1}`"
         />
-        <button
-          v-if="playerNames.length > MIN_PLAYERS"
-          type="button"
-          class="secondary-button"
-          @click="removePlayer(index)"
-        >
-          Hapus
-        </button>
       </div>
 
       <p v-if="errorMessage" class="setup-error" role="alert">
@@ -122,14 +144,19 @@ function submit() {
 
 .player-input {
   display: grid;
-  grid-template-columns: 34px 90px minmax(0, 1fr) auto;
   gap: 10px;
-  align-items: center;
   margin-top: 10px;
   padding: 10px;
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface-soft);
+}
+
+.player-input-head {
+  display: grid;
+  grid-template-columns: 34px 90px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
 }
 
 .setup-player-number {

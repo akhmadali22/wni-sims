@@ -60,17 +60,21 @@ export interface PropertyState {
   propertyId: string;
   owner: PropertyOwner;
   housingLevel: number;
+  builtSecondSubsidyAtLap?: number;
+  isConvertedTol?: boolean;
 }
 
 export interface Player {
   id: PlayerId;
   name: string;
   color: string;
+  avatarId?: string;
   cash: number;
   position: number;
   completedLaps: number;
   status: PlayerStatus;
   prison: { turnsRemaining: number };
+  skippedTurns?: number;
   inventory: string[];
 }
 
@@ -95,6 +99,47 @@ export interface PendingDecision {
   propertyId?: string;
   tileIndex?: number;
   price?: number;
+  tolDestinations?: number[];
+  cardId?: string;
+  cardTitle?: string;
+  cardDescription?: string;
+  cardDeck?: "destiny" | "disaster";
+}
+
+export type DrawnCardVariant =
+  | "good"
+  | "bad"
+  | "conditional"
+  | "probability"
+  | "item"
+  | "instant"
+  | "disaster-pending"
+  | "disaster-light"
+  | "disaster-medium"
+  | "disaster-brutal";
+
+export interface DrawnCardSnapshot {
+  id: string;
+  deck: "destiny" | "disaster";
+  cardId: string;
+  title: string;
+  subtypeLabel: string;
+  variant: DrawnCardVariant;
+  description: string;
+  playerId: PlayerId;
+  playerName: string;
+  dieRoll?: number;
+  awaitingDieRoll?: boolean;
+  disasterTiers?: {
+    light: string;
+    medium: string;
+    brutal: string;
+  };
+  destinyTiers?: {
+    even: string;
+    odd: string;
+  };
+  revision: number;
 }
 
 export interface PendingPayment {
@@ -133,8 +178,28 @@ export interface DeckState {
 
 export type GameEndReason = "all_players_bankrupt";
 
+export type GlobalEventId =
+  | "danantara_rungkat"
+  | "rupiah_melemah"
+  | "konflik_papua"
+  | "nikel_sulawesi"
+  | "karhutla_kalimantan"
+  | "sawit_sumatra"
+  | "banjir_jawa";
+
+export interface GlobalEventSnapshot {
+  id: string;
+  eventId: GlobalEventId;
+  title: string;
+  description: string;
+  allPlayerLap: number;
+  impacts: { playerId: PlayerId; playerName: string; amount: number }[];
+}
+
 export interface GameState {
   schemaVersion: 1;
+  boardVersion: string;
+  economyVersion: string;
   revision: number;
   players: Player[];
   country: CountryState;
@@ -142,15 +207,22 @@ export interface GameState {
   currentPlayerIndex: number;
   turnNumber: number;
   dice: [number, number] | null;
+  startBuildAvailable: boolean;
   pendingMovement: PendingMovement | null;
   pendingDecision: PendingDecision | null;
   pendingPayment: PendingPayment | null;
   transactions: FinancialTransaction[];
   decks: { disaster: DeckState; destiny: DeckState };
+  lastDrawnCard: DrawnCardSnapshot | null;
+  lastGlobalEventLap: number;
+  globalEventHistory: Partial<Record<GlobalEventId, number>>;
+  lastGlobalEvent: GlobalEventSnapshot | null;
   processedActionIds: string[];
   logs: GameLogEntry[];
   phase: GamePhase;
+  eliminatedOrder: PlayerId[];
   winnerId: AccountId | null;
+  runnerUpId: PlayerId | null;
   endReason: GameEndReason | null;
 }
 
@@ -174,7 +246,32 @@ export type GameAction =
       playerId: PlayerId;
       destination: number;
       source: string;
-    });
+    })
+  | (GameActionBase & { type: "BUILD_HOUSE"; propertyId: string })
+  | (GameActionBase & { type: "FINISH_HOUSING" })
+  | (GameActionBase & { type: "USE_TOLL"; destination: number })
+  | (GameActionBase & { type: "SKIP_TOLL" })
+  | (GameActionBase & { type: "USE_PROTECTION_ITEM"; cardId: string })
+  | (GameActionBase & { type: "SKIP_PROTECTION_ITEM" })
+  | (GameActionBase & {
+      type: "LIQUIDATE_ASSET";
+      propertyId: string;
+      mode: "house" | "property";
+    })
+  | (GameActionBase & { type: "DECLARE_BANKRUPTCY" })
+  | (GameActionBase & { type: "PAY_PRISON_BAIL" })
+  | (GameActionBase & {
+      type: "ROLL_PRISON_ESCAPE";
+      dice: [number, number];
+    })
+  | (GameActionBase & { type: "DRAW_CARD" })
+  | (GameActionBase & { type: "ROLL_DISASTER_DIE"; die?: number })
+  | (GameActionBase & { type: "ROLL_DESTINY_DIE"; die?: number })
+  | (GameActionBase & { type: "USE_SHORTCUT_TICKET"; destination: number })
+  | (GameActionBase & { type: "SKIP_SHORTCUT_TICKET" })
+  | (GameActionBase & { type: "USE_PUNGLI_EXEMPTION" })
+  | (GameActionBase & { type: "SKIP_PUNGLI_EXEMPTION" })
+  | (GameActionBase & { type: "USE_JAIL_ESCAPE_CARD" });
 
 export interface TransactionRequest {
   id: string;
