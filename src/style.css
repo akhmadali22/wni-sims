@@ -1231,3 +1231,260 @@ footer {
     transition: none;
   }
 }
+
+.dock-context-card {
+  max-width: min(540px, 92vw);
+}
+
+.dock-context-card--danger {
+  border-color: #d7796b;
+  background: #fff6f4;
+}
+
+.context-action-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.context-chip-btn {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(17, 79, 58, 0.25);
+  background: #eef7f2;
+  color: #12563d;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.context-chip-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.context-chip-btn--selected {
+  border-color: #167956;
+  background: #d8f1e4;
+  box-shadow: 0 0 0 2px rgba(22, 121, 86, 0.25);
+}
+
+.danger-button {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: none;
+  background: #b93829;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.prison-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.audio-menu-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.audio-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 45;
+  width: 248px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(25, 58, 43, 0.18);
+  background: rgba(252, 254, 252, 0.97);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 14px 34px rgba(13, 35, 25, 0.24);
+  color: #163024;
+  display: grid;
+  gap: 8px;
+}
+
+.audio-popover__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.audio-popover__label {
+  display: grid;
+  gap: 1px;
+}
+
+.audio-popover__label strong {
+  font-size: 12px;
+}
+
+.audio-popover__label small {
+  font-size: 10.5px;
+  color: #4f6c5d;
+}
+
+.audio-mute-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 121, 86, 0.28);
+  background: #edf7f2;
+  color: #125c41;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.audio-slider {
+  width: 100%;
+  accent-color: #167956;
+  cursor: pointer;
+}
+
+.global-event-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: grid;
+  place-items: center;
+  background: rgba(16, 18, 24, 0.48);
+  backdrop-filter: blur(3px);
+}
+
+.global-event-card {
+  width: min(370px, calc(100vw - 32px));
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 2px solid #b91c1c;
+  background: #fffdfb;
+  box-shadow: 0 24px 56px rgba(10, 16, 22, 0.45);
+  color: #1c242b;
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+
+.global-event-card__banner {
+  display: inline-block;
+  margin: 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #b91c1c;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.global-event-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.global-event-card__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #3d4852;
+}
+
+.global-event-impacts {
+  list-style: none;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  display: grid;
+  gap: 5px;
+}
+
+.global-event-impacts li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+
+.global-event-impacts strong {
+  color: #991b1b;
+}
+
+.global-event-none {
+  margin: 0;
+  font-size: 12px;
+  color: #5c6873;
+}
+
+.drawn-card-toast {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  z-index: 35;
+  width: min(290px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #2c8a63;
+  background: rgba(252, 254, 252, 0.96);
+  box-shadow: 0 14px 32px rgba(13, 35, 25, 0.22);
+  color: #163024;
+  display: grid;
+  gap: 4px;
+}
+
+.drawn-card-toast--disaster {
+  border-color: #c8533b;
+  background: rgba(255, 249, 247, 0.97);
+}
+
+.drawn-card-toast__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.drawn-card-toast__badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e3f5ec;
+  color: #156343;
+}
+
+.drawn-card-toast--disaster .drawn-card-toast__badge {
+  background: #fdeae5;
+  color: #9f3321;
+}
+
+.drawn-card-toast__close {
+  border: none;
+  background: transparent;
+  color: #4b6959;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.drawn-card-toast strong {
+  font-size: 13.5px;
+}
+
+.drawn-card-toast small {
+  font-size: 11px;
+  color: #537060;
+}
+
+.drawn-card-toast p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.38;
+}

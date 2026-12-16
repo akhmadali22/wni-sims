@@ -1,4 +1,4 @@
-import rawDestinyData from "./destiny-cards.json";
+import rawDestinyData from "./destiny-cards.json" with { type: "json" };
 import {
   asArray,
   asBoolean,
@@ -9,8 +9,8 @@ import {
   asRecord,
   asString,
   assertCardCollection,
-} from "./card-schema";
-import type { CardDataStatus } from "./card-schema";
+} from "./card-schema.js";
+import type { CardDataStatus } from "./card-schema.js";
 
 const DESTINY_TYPES = [
   "instant",
@@ -35,6 +35,8 @@ const DESTINY_ACTIONS = [
   "move_to",
   "lose_turn",
   "protect_from_disaster",
+  "exempt_pungli",
+  "escape_jail",
 ] as const;
 const DESTINY_RECIPIENTS = [
   "bank",
@@ -190,7 +192,7 @@ function normalizeCard(value: unknown, index: number): DestinyCard {
 
 export function normalizeDestinyCardData(
   value: unknown,
-  expectedCount = 40,
+  expectedCount = 42,
 ): DestinyCard[] {
   const cards = asArray(value, "destiny").map(normalizeCard);
   assertCardCollection(cards, expectedCount, "Dataset Takdir");

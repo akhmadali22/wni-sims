@@ -1,4 +1,4 @@
-import rawDisasterData from "./disaster-cards.json";
+import rawDisasterData from "./disaster-cards.json" with { type: "json" };
 import {
   asArray,
   asEnum,
@@ -8,8 +8,8 @@ import {
   asRecord,
   asString,
   assertCardCollection,
-} from "./card-schema";
-import type { CardDataStatus } from "./card-schema";
+} from "./card-schema.js";
+import type { CardDataStatus } from "./card-schema.js";
 
 export type DisasterSeverity = "light" | "medium" | "brutal";
 
@@ -24,6 +24,7 @@ const DISASTER_ACTIONS = [
   "pay_and_transfer",
   "pay_player",
   "pay_each_player",
+  "convert_to_tol",
 ] as const;
 
 const DISASTER_RECIPIENTS = [
@@ -124,7 +125,7 @@ function normalizeCard(value: unknown, index: number): DisasterCard {
 
 export function normalizeDisasterCardData(
   value: unknown,
-  expectedCount = 23,
+  expectedCount = 29,
 ): DisasterCard[] {
   const rawRoot = asRecord(value, "disaster");
   const cards = asArray(rawRoot.cards, "disaster.cards").map(normalizeCard);

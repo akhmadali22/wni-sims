@@ -847,6 +847,237 @@
           "fallback": null
         }
       }
+    },
+    {
+      "id": "24",
+      "name": "Proyek Tol Nasional",
+      "effects": {
+        "ringan": {
+          "dice": [5, 6],
+          "description": "Lahan terdampak pembebasan jalan tol ringan. Bayar biaya administrasi Rp300.000.",
+          "action": "pay",
+          "amount": 300000,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": null
+        },
+        "sedang": {
+          "dice": [3, 4],
+          "description": "Rekayasa lalu lintas proyek tol memperlambat usaha. Bayar Rp500.000.",
+          "action": "pay",
+          "amount": 500000,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": null
+        },
+        "brutal": {
+          "dice": [1, 2],
+          "description": "Properti Anda diambil alih untuk proyek Tol Nasional! Satu properti dikonversi menjadi jalur Tol negara.",
+          "action": "convert_to_tol",
+          "amount": 0,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": {
+            "condition": "no_property",
+            "action": "pay",
+            "amount": 600000,
+            "recipient": "state"
+          }
+        }
+      }
+    },
+    {
+      "id": "25",
+      "name": "Sita Aset Pemerintah",
+      "effects": {
+        "ringan": {
+          "dice": [5, 6],
+          "description": "Pemeriksaan kepatuhan aset. Bayar biaya audit Rp350.000 ke negara.",
+          "action": "pay",
+          "amount": 350000,
+          "recipient": "state",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": null
+        },
+        "sedang": {
+          "dice": [3, 4],
+          "description": "Denda tunggakan regulasi. Bayar Rp700.000 dan kehilangan satu giliran.",
+          "action": "pay_and_lose_turn",
+          "amount": 700000,
+          "recipient": "state",
+          "destination": null,
+          "turns_lost": 1,
+          "fallback": null
+        },
+        "brutal": {
+          "dice": [1, 2],
+          "description": "Aset Anda disita oleh pemerintah! Satu properti Anda diambil alih negara.",
+          "action": "seize_property",
+          "amount": 0,
+          "recipient": "state",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": {
+            "condition": "no_property",
+            "action": "pay",
+            "amount": 800000,
+            "recipient": "state"
+          }
+        }
+      }
+    },
+    {
+      "id": "26",
+      "name": "Sita Lahan Kopdes",
+      "effects": {
+        "ringan": {
+          "dice": [5, 6],
+          "description": "Lahan terkena penataan Koperasi Desa (Kopdes). Bayar kontribusi penataan Rp250.000 ke negara.",
+          "action": "pay",
+          "amount": 250000,
+          "recipient": "state",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": null
+        },
+        "sedang": {
+          "dice": [3, 4],
+          "description": "Sebagian aset dibekukan sementara untuk pembangunan Kopdes. Bayar biaya penyesuaian Rp600.000 ke negara dan kehilangan 1 giliran.",
+          "action": "pay_and_lose_turn",
+          "amount": 600000,
+          "recipient": "state",
+          "destination": null,
+          "turns_lost": 1,
+          "fallback": null
+        },
+        "brutal": {
+          "dice": [1, 2],
+          "description": "Aset Anda disita negara untuk pembangunan Kopdes! Satu properti Anda diambil alih negara.",
+          "action": "seize_property",
+          "amount": 0,
+          "recipient": "state",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": {
+            "condition": "no_property",
+            "action": "pay",
+            "amount": 800000,
+            "recipient": "state"
+          }
+        }
+      }
+    },
+    {
+      "id": "27",
+      "name": "Keracunan Program MBG",
+      "effects": {
+        "ringan": {
+          "dice": [5, 6],
+          "description": "Anak mengalami gejala ringan usai konsumsi paket MBG. Bayar biaya klinik rawat jalan Rp200.000.",
+          "action": "pay",
+          "amount": 200000,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": null
+        },
+        "sedang": {
+          "dice": [3, 4],
+          "description": "Anak harus dirawat inap akibat keracunan MBG. Bayar biaya rumah sakit Rp550.000.",
+          "action": "pay",
+          "amount": 550000,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": null
+        },
+        "brutal": {
+          "dice": [1, 2],
+          "description": "Keracunan MBG parah membutuhkan penanganan UGD & pemulihan intensif. Bayar Rp1.000.000 dan kehilangan 1 giliran.",
+          "action": "pay_and_lose_turn",
+          "amount": 1000000,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 1,
+          "fallback": null
+        }
+      }
+    },
+    {
+      "id": "28",
+      "name": "Keserempet Anak Pejabat",
+      "effects": {
+        "ringan": {
+          "dice": [5, 6],
+          "description": "Kendaraan terserempet ringan oleh anak pejabat, pilih berdamai. Bayar perbaikan Rp300.000.",
+          "action": "pay",
+          "amount": 300000,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": null
+        },
+        "sedang": {
+          "dice": [3, 4],
+          "description": "Kendaraan rusak cukup parah dan perlu pengobatan luka. Bayar Rp650.000.",
+          "action": "pay",
+          "amount": 650000,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": null
+        },
+        "brutal": {
+          "dice": [1, 2],
+          "description": "Apes! Sudah keserempet anak pejabat, malah dilaporkan balik. Bayar Rp1.100.000, masuk Penjara, dan kehilangan 1 giliran.",
+          "action": "move_pay_and_lose_turn",
+          "amount": 1100000,
+          "recipient": "bank",
+          "destination": "penjara",
+          "turns_lost": 1,
+          "fallback": null
+        }
+      }
+    },
+    {
+      "id": "29",
+      "name": "Jeratan Pinjol & Bunga",
+      "effects": {
+        "ringan": {
+          "dice": [5, 6],
+          "description": "Terjebak biaya admin aplikasi pinjaman daring. Bayar Rp250.000.",
+          "action": "pay",
+          "amount": 250000,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 0,
+          "fallback": null
+        },
+        "sedang": {
+          "dice": [3, 4],
+          "description": "Denda keterlambatan menumpuk. Bayar Rp500.000 dan kehilangan 1 giliran.",
+          "action": "pay_and_lose_turn",
+          "amount": 500000,
+          "recipient": "bank",
+          "destination": null,
+          "turns_lost": 1,
+          "fallback": null
+        },
+        "brutal": {
+          "dice": [1, 2],
+          "description": "Penagihan paksa membuat usaha terganggu. Bayar Rp950.000 dan pindah ke Parkiran Pungli.",
+          "action": "move_and_pay",
+          "amount": 950000,
+          "recipient": "bank",
+          "destination": "parkiran_pungli",
+          "turns_lost": 0,
+          "fallback": null
+        }
+      }
     }
   ]
 }

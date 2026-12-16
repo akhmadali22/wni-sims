@@ -95,6 +95,18 @@ describe("runtime foundation", () => {
       id: "destination-1",
       type: "ADVANCE_RESOLUTION",
     });
+    if (state.pendingDecision?.kind === "draw_card") {
+      state = dispatchGameAction(state, {
+        id: "destination-draw-1",
+        type: "DRAW_CARD",
+      });
+    }
+    if (state.pendingDecision?.kind === "roll_destiny_die") {
+      state = dispatchGameAction(state, {
+        id: "destination-draw-die-1",
+        type: "ROLL_DESTINY_DIE",
+      });
+    }
     expect(state.phase).toBe("awaiting_end_turn");
   });
 
@@ -137,6 +149,18 @@ describe("runtime foundation", () => {
       id: "double-destiny",
       type: "ADVANCE_RESOLUTION",
     });
+    if (state.pendingDecision?.kind === "draw_card") {
+      state = dispatchGameAction(state, {
+        id: "double-draw-destiny",
+        type: "DRAW_CARD",
+      });
+    }
+    if (state.pendingDecision?.kind === "roll_destiny_die") {
+      state = dispatchGameAction(state, {
+        id: "double-draw-destiny-die",
+        type: "ROLL_DESTINY_DIE",
+      });
+    }
     expect(state.phase).toBe("awaiting_end_turn");
   });
 

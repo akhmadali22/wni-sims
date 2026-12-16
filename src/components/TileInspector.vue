@@ -62,15 +62,22 @@ onUnmounted(() => {
             <div class="tile-inspector__title-group">
               <div class="tile-inspector__badges">
                 <span class="tile-badge tile-badge--index">
-                  Petak #{{ details.displayNumber }}
+                  Petak #{{ details.displayNumber }} (idx {{ details.tile.index }})
                 </span>
                 <span class="tile-badge tile-badge--type">
                   {{ details.typeLabel }}
                 </span>
                 <span
+                  v-if="details.property?.isConvertedTol"
+                  class="tile-badge tile-badge--provisional"
+                  title="Properti ini dikonversi menjadi petak Tol"
+                >
+                  Konversi Tol
+                </span>
+                <span
                   v-if="!details.tile.verified"
                   class="tile-badge tile-badge--provisional"
-                  title="Data masih provisional"
+                  title="Valuasi referensi belum diverifikasi independen"
                 >
                   Provisional
                 </span>
@@ -128,25 +135,25 @@ onUnmounted(() => {
 
             <div class="property-price-grid">
               <div class="price-card price-card--highlight">
-                <span>Harga Tanah</span>
+                <span>Harga Tanah (V4)</span>
                 <strong>{{ formatRupiah(details.property.definition.price) }}</strong>
               </div>
               <div class="price-card">
-                <span>Sewa Saat Ini</span>
+                <span>Tarif Sewa Aktif</span>
                 <strong>{{ formatRupiah(details.property.currentRent) }}</strong>
               </div>
               <div class="price-card">
-                <span>Biaya Rumah Subsidi</span>
+                <span>Biaya Subsidi / Rumah</span>
                 <strong>{{ formatRupiah(details.property.definition.buildingCost.subsidy) }}</strong>
               </div>
               <div class="price-card">
-                <span>Biaya Rumah OKB</span>
+                <span>Upgrade ke OKB</span>
                 <strong>{{ formatRupiah(details.property.definition.buildingCost.okb) }}</strong>
               </div>
             </div>
 
-            <details class="rent-breakdown">
-              <summary>Rincian Tarif Sewa</summary>
+            <div class="rent-tiers-box">
+              <span class="stat-label">4 Level Tarif Sewa</span>
               <dl class="rent-list">
                 <div>
                   <dt>Tanah Kosong</dt>
@@ -163,6 +170,24 @@ onUnmounted(() => {
                 <div>
                   <dt>Rumah OKB</dt>
                   <dd>{{ formatRupiah(details.property.definition.rent.okb) }}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <details class="rent-breakdown">
+              <summary>Data Referensi &amp; Legacy</summary>
+              <dl class="rent-list">
+                <div>
+                  <dt>Valuasi Referensi</dt>
+                  <dd>{{ formatRupiah(details.property.definition.referenceValuation) }}</dd>
+                </div>
+                <div>
+                  <dt>Status Verifikasi</dt>
+                  <dd>{{ details.tile.verified ? "Terverifikasi" : "Referensi Pemilik" }}</dd>
+                </div>
+                <div>
+                  <dt>Harga Lama (Legacy)</dt>
+                  <dd>{{ formatRupiah(details.property.definition.legacyPrice) }}</dd>
                 </div>
               </dl>
             </details>
@@ -398,11 +423,17 @@ onUnmounted(() => {
   color: var(--color-text);
 }
 
+.rent-tiers-box,
 .rent-breakdown {
   border: 1px solid var(--color-border);
   border-radius: 11px;
   background: #ffffff;
   padding: 9px 12px;
+}
+
+.rent-tiers-box {
+  display: grid;
+  gap: 6px;
 }
 
 .rent-breakdown summary {

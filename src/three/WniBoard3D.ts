@@ -201,7 +201,7 @@ export class WniBoard3D {
     dice?: [number, number] | null;
   }): void {
     const playersKey = params.players
-      .map((p) => `${p.id}:${p.position}:${p.color}`)
+      .map((p) => `${p.id}:${p.position}:${p.color}:${p.avatarId ?? ""}`)
       .join(",");
     const animKey = params.movementAnimation
       ? `${params.movementAnimation.playerId}:${params.movementAnimation.currentTile}:${params.movementAnimation.currentStep}:${params.movementAnimation.isFinalHop ? 1 : 0}`
@@ -210,7 +210,7 @@ export class WniBoard3D {
       ? Object.entries(params.propertyStates)
           .map(
             ([k, v]) =>
-              `${k}:${v.owner.kind}:${v.owner.kind === "player" ? v.owner.playerId : ""}:${v.housingLevel}`,
+              `${k}:${v.owner.kind}:${v.owner.kind === "player" ? v.owner.playerId : ""}:${v.housingLevel}:${v.isConvertedTol ? 1 : 0}`,
           )
           .sort()
           .join("|")

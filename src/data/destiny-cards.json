@@ -866,5 +866,45 @@
         "turns_lost": 1
       }
     }
+  },
+  {
+    "id": "41",
+    "type": "item",
+    "title": "Bebas Parkir",
+    "description": "Simpan kartu ini untuk membebaskan diri dari pungutan Parkiran Pungli Rp500.000 ke negara.",
+    "trigger": "manual",
+    "usage": {
+      "mode": "manual",
+      "consumable": true,
+      "charges": 1
+    },
+    "effect": {
+      "kind": "action",
+      "action": "exempt_pungli",
+      "amount": 0,
+      "recipient": null,
+      "destination": null,
+      "turns_lost": 0
+    }
+  },
+  {
+    "id": "42",
+    "type": "item",
+    "title": "Surat Bebas Penjara",
+    "description": "Simpan kartu ini untuk langsung bebas dari Penjara tanpa membayar jaminan Rp1.500.000.",
+    "trigger": "manual",
+    "usage": {
+      "mode": "manual",
+      "consumable": true,
+      "charges": 1
+    },
+    "effect": {
+      "kind": "action",
+      "action": "escape_jail",
+      "amount": 0,
+      "recipient": null,
+      "destination": null,
+      "turns_lost": 0
+    }
   }
 ]

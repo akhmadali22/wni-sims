@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { board, ISLANDS } from "../data/board";
 import { getTileDetails } from "../data/tileDetails";
 import type { Player, PropertyState } from "../types/game";
@@ -15,6 +15,8 @@ const props = defineProps<{
   activePlayerId?: string | null;
   dice?: [number, number] | null;
   phone?: boolean;
+  focusTileRequest?: { tileIndex: number; seq: number } | null;
+  highlightedTileIndex?: number | null;
 }>();
 const emit = defineEmits<{ landscape: [] }>();
 
@@ -72,9 +74,25 @@ const {
   propertyStates: () => props.propertyStates,
   activePlayerId: () => props.activePlayerId,
   dice: () => props.dice ?? null,
-  selectedTileIndex: () => selectedTileIndex.value,
+  selectedTileIndex: () => selectedTileIndex.value ?? props.highlightedTileIndex ?? null,
   onTileSelect: selectTile,
 });
+
+watch(
+  () => props.focusTileRequest?.seq,
+  () => {
+    const req = props.focusTileRequest;
+    if (!req) return;
+    selectedTileIndex.value = req.tileIndex;
+    const tile = board[req.tileIndex];
+    if (tile?.island) {
+      const side = ISLANDS.find((i) => i.name === tile.island)?.side;
+      if (side !== undefined) {
+        focusIsland(side);
+      }
+    }
+  },
+);
 
 const CAMERA_PRESET_BUTTONS: readonly {
   key: CameraPresetKey;
@@ -86,7 +104,7 @@ const CAMERA_PRESET_BUTTONS: readonly {
   { key: "low", label: "Dramatis" },
 ];
 
-const ISLAND_FOCUS_ORDER = [2, 1, 3, 4, 0] as const;
+const ISLAND_FOCUS_ORDER = [2, 3, 4, 0, 1] as const;
 const orderedIslands = computed(() =>
   ISLAND_FOCUS_ORDER.map((side) =>
     ISLANDS.find((island) => island.side === side),

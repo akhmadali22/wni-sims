@@ -4,7 +4,6 @@ import { getPropertyDefinitionForTile } from "../engine/GameEngine";
 import type { Player, PropertyState } from "../types/game";
 import {
   BOARD_DIMENSIONS,
-  ISLAND_PALETTE_BY_NAME,
   SIDE_TILE_WIDTH,
 } from "./boardConfig";
 import type { TilePlacement } from "./BoardGeometry";
@@ -12,115 +11,8 @@ import {
   createDieMaterialSet,
   type DisposableRegistry,
 } from "./BoardMaterials";
-
-type LandmarkVariant = 0 | 1 | 2 | 3 | 4;
-
-/**
- * Memilih siluet arsitektur 3D dari prototype berdasarkan nama landmark petak
- * sehingga bentuk visualnya konsisten dengan identitas kota.
- */
-function resolveLandmarkVariant(
-  landmark: string | undefined,
-  tileIndex: number,
-  side: number,
-): LandmarkVariant {
-  if (!landmark) {
-    return (((tileIndex * 7 + Math.max(0, side)) % 5) as LandmarkVariant);
-  }
-  const normalized = landmark.toLowerCase();
-  if (normalized.includes("masjid")) {
-    return 2; // Kubah masjid
-  }
-  if (
-    normalized.includes("jembatan") ||
-    normalized.includes("gapura") ||
-    normalized.includes("lawang")
-  ) {
-    return 3; // Gerbang / bentang jembatan
-  }
-  if (
-    normalized.includes("istana") ||
-    normalized.includes("gedung") ||
-    normalized.includes("rumah") ||
-    normalized.includes("kuala")
-  ) {
-    return 1; // Bangunan beratap limas / istana
-  }
-  if (
-    normalized.includes("monas") ||
-    normalized.includes("monumen nasional") ||
-    normalized.includes("menara") ||
-    normalized.includes("soekarno") ||
-    normalized.includes("merah putih") ||
-    normalized.includes("injil") ||
-    normalized.includes("yesus")
-  ) {
-    return 0; // Menara / tugu runcing
-  }
-  return 4; // Monumen puncak bulat / patung
-}
-
-/**
- * Membangun 5 varian landmark 3D sesuai prototype `wni-simulator-3d_v1_0_0.html`.
- */
-function createLandmarkMesh(
-  variant: LandmarkVariant,
-  colorHex: number,
-  registry: DisposableRegistry,
-): THREE.Group {
-  const group = new THREE.Group();
-  const material = registry.trackMaterial(
-    new THREE.MeshStandardMaterial({
-      color: colorHex,
-      roughness: 0.5,
-    }),
-  );
-
-  const addPart = (
-    geometry: THREE.BufferGeometry,
-    y: number,
-  ): THREE.Mesh => {
-    registry.trackGeometry(geometry);
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.y = y;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    return mesh;
-  };
-
-  if (variant === 0) {
-    addPart(new THREE.CylinderGeometry(0.18, 0.28, 0.5, 10), 0.25);
-    addPart(new THREE.ConeGeometry(0.2, 0.5, 10), 0.75);
-  } else if (variant === 1) {
-    addPart(new THREE.BoxGeometry(0.5, 0.45, 0.5), 0.22);
-    const roof = addPart(new THREE.ConeGeometry(0.42, 0.35, 4), 0.62);
-    roof.rotation.y = Math.PI / 4;
-  } else if (variant === 2) {
-    addPart(new THREE.CylinderGeometry(0.28, 0.3, 0.4, 12), 0.2);
-    addPart(
-      new THREE.SphereGeometry(0.28, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-      0.4,
-    );
-  } else if (variant === 3) {
-    const leftPillar = addPart(
-      new THREE.BoxGeometry(0.12, 0.55, 0.12),
-      0.27,
-    );
-    leftPillar.position.x = -0.24;
-    const rightPillar = addPart(
-      new THREE.BoxGeometry(0.12, 0.55, 0.12),
-      0.27,
-    );
-    rightPillar.position.x = 0.24;
-    addPart(new THREE.BoxGeometry(0.6, 0.14, 0.16), 0.6);
-  } else {
-    addPart(new THREE.CylinderGeometry(0.08, 0.14, 0.8, 8), 0.4);
-    addPart(new THREE.SphereGeometry(0.16, 10, 8), 0.88);
-  }
-
-  return group;
-}
+import { buildPawnCharacter } from "./PawnFigures";
+import { buildCityLandmarkMesh } from "./LandmarkFigures";
 
 interface PropertyVisualHandle {
   tileIndex: number;
@@ -163,10 +55,6 @@ export class BoardObjectsManager {
   private readonly propertyHandles: PropertyVisualHandle[] = [];
   private readonly pawnHandles = new Map<string, PawnVisualHandle>();
 
-  private readonly pawnBaseGeo: THREE.CylinderGeometry;
-  private readonly pawnBodyGeo: THREE.CylinderGeometry;
-  private readonly pawnCollarGeo: THREE.TorusGeometry;
-  private readonly pawnHeadGeo: THREE.SphereGeometry;
   private readonly pawnRingGeo: THREE.RingGeometry;
   private readonly diceMeshes: [THREE.Mesh, THREE.Mesh] | null = null;
   private diceKey = "";
@@ -228,18 +116,6 @@ export class BoardObjectsManager {
     this.root = new THREE.Group();
     this.root.name = "WniBoardObjects";
 
-    this.pawnBaseGeo = this.registry.trackGeometry(
-      new THREE.CylinderGeometry(0.22, 0.25, 0.06, 16),
-    );
-    this.pawnBodyGeo = this.registry.trackGeometry(
-      new THREE.CylinderGeometry(0.12, 0.2, 0.3, 16),
-    );
-    this.pawnCollarGeo = this.registry.trackGeometry(
-      new THREE.TorusGeometry(0.13, 0.025, 8, 16),
-    );
-    this.pawnHeadGeo = this.registry.trackGeometry(
-      new THREE.SphereGeometry(0.16, 16, 12),
-    );
     this.pawnRingGeo = this.registry.trackGeometry(
       new THREE.RingGeometry(0.27, 0.38, 28),
     );
@@ -314,34 +190,18 @@ export class BoardObjectsManager {
         continue;
       }
 
-      const islandPalette = tile.island
-        ? ISLAND_PALETTE_BY_NAME.get(tile.island as never)
-        : undefined;
-      const baseHex = islandPalette?.primary ?? "#2e8b57";
-      const tintedColor = new THREE.Color(baseHex)
-        .lerp(new THREE.Color(0xffffff), 0.15)
-        .getHex();
-
-      // 1. Landmark 3D diposisikan di sisi luar petak agar tidak menghalangi pion
-      const variant = resolveLandmarkVariant(
-        tile.landmark,
-        tile.index,
-        tile.side,
-      );
-      const landmarkGroup = createLandmarkMesh(
-        variant,
-        tintedColor,
+      // 1. Landmark 3D khas kota diposisikan di sisi luar petak agar tidak menghalangi pion
+      const landmarkGroup = buildCityLandmarkMesh(
+        tile.name,
         this.registry,
+        0.56,
       );
-      landmarkGroup.position.copy(center);
-      landmarkGroup.position.addScaledVector(outwardNormal, 0.78);
-      landmarkGroup.rotation.y = rotationY;
-      const bounds = new THREE.Box3().setFromObject(landmarkGroup);
-      const size = bounds.getSize(new THREE.Vector3());
-      landmarkGroup.scale.setScalar(
-        Math.min(0.66, 0.42 / Math.max(size.x, size.z, 0.01)),
-      );
-      this.root.add(landmarkGroup);
+      if (landmarkGroup) {
+        landmarkGroup.position.copy(center);
+        landmarkGroup.position.addScaledVector(outwardNormal, 0.78);
+        landmarkGroup.rotation.y = rotationY;
+        this.root.add(landmarkGroup);
+      }
 
       // 2. Indikator kepemilikan & tingkat bangunan properti
       const propertyDef = getPropertyDefinitionForTile(tileIndex);
@@ -498,15 +358,17 @@ export class BoardObjectsManager {
       handle.ownerBadge.visible = true;
       handle.ownerFlag.visible = true;
       handle.ownerFlagPole.visible = true;
-      if (state.owner.kind === "player") {
+      if (state.isConvertedTol) {
+        handle.ownerBadge.material.color.set("#2e6ca4");
+      } else if (state.owner.kind === "player") {
         const ownerColor =
           playerColorById.get(state.owner.playerId) ?? "#1d6b4a";
         handle.ownerBadge.material.color.set(ownerColor);
       } else {
-        handle.ownerBadge.material.color.set("#354c3e");
+        handle.ownerBadge.material.color.set("#1e3a5f");
       }
 
-      const level = state.housingLevel;
+      const level = state.isConvertedTol ? 0 : state.housingLevel;
       handle.houseSubsidy1.visible = level >= 1 && level < 3;
       handle.houseSubsidy2.visible = level === 2;
       handle.houseOkb.visible = level >= 3;
@@ -567,35 +429,16 @@ export class BoardObjectsManager {
 
       let handle = this.pawnHandles.get(player.id);
       if (!handle) {
-        const bodyMaterial = this.registry.trackMaterial(
-          new THREE.MeshStandardMaterial({
-            color: player.color,
-            roughness: 0.36,
-            metalness: 0.08,
-          }),
-        );
-        const accentMaterial = this.registry.trackMaterial(
-          new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            roughness: 0.35,
-            metalness: 0.15,
-          }),
-        );
-        const basePedestal = new THREE.Mesh(this.pawnBaseGeo, accentMaterial);
-        basePedestal.position.y = 0.03;
-        basePedestal.receiveShadow = true;
-
-        const body = new THREE.Mesh(this.pawnBodyGeo, bodyMaterial);
-        body.position.y = 0.2;
-        body.receiveShadow = true;
-
-        const collar = new THREE.Mesh(this.pawnCollarGeo, accentMaterial);
-        collar.rotation.x = Math.PI / 2;
-        collar.position.y = 0.34;
-
-        const head = new THREE.Mesh(this.pawnHeadGeo, bodyMaterial);
-        head.position.y = 0.48;
-        head.receiveShadow = true;
+        const built = buildPawnCharacter(player.avatarId, player.color, 0.28);
+        const bodyMaterial = this.registry.trackMaterial(built.baseMaterial);
+        built.group.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            if (obj.geometry) this.registry.trackGeometry(obj.geometry);
+            if (obj.material instanceof THREE.Material && obj.material !== bodyMaterial) {
+              this.registry.trackMaterial(obj.material);
+            }
+          }
+        });
 
         const ringMaterial = this.registry.trackMaterial(
           new THREE.MeshBasicMaterial({
@@ -612,7 +455,7 @@ export class BoardObjectsManager {
 
         const group = new THREE.Group();
         group.name = `Pawn-${player.id}`;
-        group.add(basePedestal, body, collar, head, activeRing);
+        group.add(built.group, activeRing);
         group.position.copy(targetWorld);
         this.root.add(group);
 

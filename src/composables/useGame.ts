@@ -11,6 +11,7 @@ import {
   dispatchGameAction,
   endPrisonTurn,
   endTurn,
+  getBuildablePropertyIds,
   getPropertyDefinitionForTile,
   rollDice,
 } from "../engine/GameEngine";
@@ -51,9 +52,9 @@ export function useGame(options: UseGameOptions = {}) {
     return state.value.players[state.value.currentPlayerIndex] ?? null;
   });
 
-  function startGame(playerNames: string[]) {
+  function startGame(playerNames: string[], avatarIds?: string[]) {
     cancelMovementAnimation();
-    state.value = createInitialState(playerNames);
+    state.value = createInitialState(playerNames, undefined, undefined, avatarIds);
   }
 
   function actionId(gameState: GameState, suffix: string) {
@@ -90,6 +91,16 @@ export function useGame(options: UseGameOptions = {}) {
       !nextState.pendingDecision &&
       !nextState.pendingPayment
     ) {
+      if (nextState.phase === "resolving_housing") {
+        const activePlayer = nextState.players[nextState.currentPlayerIndex];
+        if (
+          nextState.startBuildAvailable &&
+          activePlayer &&
+          getBuildablePropertyIds(nextState, activePlayer).length > 0
+        ) {
+          break;
+        }
+      }
       nextState = dispatchGameAction(nextState, {
         id: actionId(nextState, "advance"),
         type: "ADVANCE_RESOLUTION",
@@ -263,6 +274,177 @@ export function useGame(options: UseGameOptions = {}) {
     state.value = endPrisonTurn(state.value);
   }
 
+  function buildHouse(propertyId: string) {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    state.value = dispatchGameAction(state.value, {
+      id: actionId(state.value, `build-${propertyId}`),
+      type: "BUILD_HOUSE",
+      propertyId,
+    });
+  }
+
+  function finishHousing() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, "finish-housing"),
+      type: "FINISH_HOUSING",
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function useToll(destination: number) {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, `toll-${destination}`),
+      type: "USE_TOLL",
+      destination,
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function skipToll() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, "skip-toll"),
+      type: "SKIP_TOLL",
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function useProtectionItem(cardId: string) {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, `use-item-${cardId}`),
+      type: "USE_PROTECTION_ITEM",
+      cardId,
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function skipProtectionItem() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, "skip-item"),
+      type: "SKIP_PROTECTION_ITEM",
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function liquidateAsset(propertyId: string, mode: "house" | "property") {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, `liquidate-${propertyId}-${mode}`),
+      type: "LIQUIDATE_ASSET",
+      propertyId,
+      mode,
+    });
+    state.value = next.pendingPayment ? next : advancePostDestination(next);
+  }
+
+  function declareBankruptcy() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, "bankrupt"),
+      type: "DECLARE_BANKRUPTCY",
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function payPrisonBail() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    state.value = dispatchGameAction(state.value, {
+      id: actionId(state.value, "bail"),
+      type: "PAY_PRISON_BAIL",
+    });
+  }
+
+  function rollPrisonEscape() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const dice = options.rollDice?.() ?? rollDice();
+    const rolled = dispatchGameAction(state.value, {
+      id: actionId(state.value, "prison-roll"),
+      type: "ROLL_PRISON_ESCAPE",
+      dice,
+    });
+    if (rolled.phase === "moving") {
+      state.value = resolvePendingMovement(rolled);
+    } else {
+      state.value = advancePostDestination(rolled);
+    }
+  }
+
+  function drawCard() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const drawn = dispatchGameAction(state.value, {
+      id: actionId(state.value, "draw"),
+      type: "DRAW_CARD",
+    });
+    state.value = advancePostDestination(drawn);
+  }
+
+  function rollDisasterDie() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const rolled = dispatchGameAction(state.value, {
+      id: actionId(state.value, "disaster-die"),
+      type: "ROLL_DISASTER_DIE",
+    });
+    state.value = advancePostDestination(rolled);
+  }
+
+  function rollDestinyDie() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const rolled = dispatchGameAction(state.value, {
+      id: actionId(state.value, "destiny-die"),
+      type: "ROLL_DESTINY_DIE",
+    });
+    state.value = advancePostDestination(rolled);
+  }
+
+  function useShortcutTicket(destination: number) {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, "shortcut"),
+      type: "USE_SHORTCUT_TICKET",
+      destination,
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function skipShortcutTicket() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, "skip-shortcut"),
+      type: "SKIP_SHORTCUT_TICKET",
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function usePungliExemption() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, "pungli-exempt"),
+      type: "USE_PUNGLI_EXEMPTION",
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function skipPungliExemption() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    const next = dispatchGameAction(state.value, {
+      id: actionId(state.value, "skip-pungli-exempt"),
+      type: "SKIP_PUNGLI_EXEMPTION",
+    });
+    state.value = advancePostDestination(next);
+  }
+
+  function useJailEscapeCard() {
+    if (!state.value) throw new Error("Permainan belum dimulai.");
+    state.value = dispatchGameAction(state.value, {
+      id: actionId(state.value, "jail-card"),
+      type: "USE_JAIL_ESCAPE_CARD",
+    });
+  }
+
   if (getCurrentScope()) {
     onScopeDispose(cancelMovementAnimation);
   }
@@ -280,5 +462,23 @@ export function useGame(options: UseGameOptions = {}) {
     skipPendingProperty,
     finishTurn,
     finishPrisonTurn,
+    buildHouse,
+    finishHousing,
+    useToll,
+    skipToll,
+    useProtectionItem,
+    skipProtectionItem,
+    liquidateAsset,
+    declareBankruptcy,
+    payPrisonBail,
+    rollPrisonEscape,
+    drawCard,
+    rollDisasterDie,
+    rollDestinyDie,
+    useShortcutTicket,
+    skipShortcutTicket,
+    usePungliExemption,
+    skipPungliExemption,
+    useJailEscapeCard,
   };
 }

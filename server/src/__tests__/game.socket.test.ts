@@ -137,16 +137,60 @@ describe("Game Socket.IO Authoritative Synchronization", () => {
     );
     expect(guestAfterRoll.state.dice).toEqual(hostRoll.data.state.dice);
 
-    // Jika mendarat di properti yang ditawarkan, selesaikan dengan SKIP_PROPERTY terlebih dahulu
-    if (hostRoll.data.state.pendingDecision?.kind === "buy_property") {
-      const skipRes = await emitAck<
-        { type: "SKIP_PROPERTY"; propertyId: string },
-        { state: GameState }
-      >(host, "game:action", {
-        type: "SKIP_PROPERTY",
-        propertyId: hostRoll.data.state.pendingDecision.propertyId!,
-      });
-      expect(skipRes.ok).toBe(true);
+    // Jika mendarat di properti atau keputusan tertunda lainnya, selesaikan terlebih dahulu
+    let latestState = hostRoll.data.state;
+    let guard = 0;
+    while (latestState.pendingDecision && guard < 6) {
+      guard += 1;
+      const pd = latestState.pendingDecision;
+      if (pd.kind === "buy_property" && pd.propertyId) {
+        const skipRes = await emitAck<
+          { type: "SKIP_PROPERTY"; propertyId: string },
+          { state: GameState }
+        >(host, "game:action", {
+          type: "SKIP_PROPERTY",
+          propertyId: pd.propertyId,
+        });
+        expect(skipRes.ok).toBe(true);
+        if (skipRes.ok) latestState = skipRes.data.state;
+      } else if (pd.kind === "use_tol") {
+        const skipTollRes = await emitAck<
+          { type: "SKIP_TOLL" },
+          { state: GameState }
+        >(host, "game:action", { type: "SKIP_TOLL" });
+        expect(skipTollRes.ok).toBe(true);
+        if (skipTollRes.ok) latestState = skipTollRes.data.state;
+      } else if (pd.kind === "draw_card") {
+        const drawRes = await emitAck<
+          { type: "DRAW_CARD" },
+          { state: GameState }
+        >(host, "game:action", { type: "DRAW_CARD" });
+        expect(drawRes.ok).toBe(true);
+        if (drawRes.ok) latestState = drawRes.data.state;
+      } else if (pd.kind === "roll_disaster_die") {
+        const dieRes = await emitAck<
+          { type: "ROLL_DISASTER_DIE" },
+          { state: GameState }
+        >(host, "game:action", { type: "ROLL_DISASTER_DIE" });
+        expect(dieRes.ok).toBe(true);
+        if (dieRes.ok) latestState = dieRes.data.state;
+      } else if (pd.kind === "roll_destiny_die") {
+        const tDieRes = await emitAck<
+          { type: "ROLL_DESTINY_DIE" },
+          { state: GameState }
+        >(host, "game:action", { type: "ROLL_DESTINY_DIE" });
+        expect(tDieRes.ok).toBe(true);
+        if (tDieRes.ok) latestState = tDieRes.data.state;
+      } else if (pd.kind === "use_protection_item") {
+        const skipProtRes = await emitAck<
+          { type: "SKIP_PROTECTION_ITEM" },
+          { state: GameState }
+        >(host, "game:action", { type: "SKIP_PROTECTION_ITEM" });
+        expect(skipProtRes.ok).toBe(true);
+        if (skipProtRes.ok) latestState = skipProtRes.data.state;
+      } else {
+        break;
+      }
     }
 
     // Host mengakhiri giliran -> giliran berpindah ke Guest
