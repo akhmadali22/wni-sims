@@ -25,6 +25,8 @@ interface PropertyVisualHandle {
   houseOkb: THREE.Group;
 }
 
+export type SeasonType = "semi" | "panas" | "gugur" | "dingin";
+
 interface PawnVisualHandle {
   playerId: string;
   group: THREE.Group;
@@ -35,9 +37,16 @@ interface PawnVisualHandle {
   hopDurationSeconds: number;
   targetPos: THREE.Vector3;
   lastTileIndex: number;
+  lastStatus: Player["status"];
   hopProgress: number;
   isHopping: boolean;
   settleProgress: number;
+  specialTravel: {
+    kind: "toll" | "police";
+    curve: THREE.CatmullRomCurve3;
+    elapsed: number;
+    duration: number;
+  } | null;
 }
 
 const PAWN_3D_SLOT_OFFSETS: readonly { right: number; outward: number }[] = [
@@ -106,6 +115,30 @@ export class BoardObjectsManager {
     mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
     phase: number;
   }[] = [];
+  private ambientPlane: {
+    group: THREE.Group;
+    propeller: THREE.Mesh;
+    radius: number;
+    height: number;
+    speed: number;
+  } | null = null;
+  private season: SeasonType = "semi";
+  private readonly weatherParticles: {
+    mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+    x: number;
+    y: number;
+    z: number;
+    fallSpeed: number;
+    swayPhase: number;
+  }[] = [];
+  private tollRoadGroup: THREE.Group | null = null;
+  private tollRoadTimer = 0;
+  private policeCarGroup: THREE.Group | null = null;
+  private policeBeaconRed: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial> | null = null;
+  private policeBeaconBlue: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial> | null = null;
+  private policeEscortCurve: THREE.CatmullRomCurve3 | null = null;
+  private policeEscortElapsed = 0;
+  private policeEscortDuration = 1.25;
 
   constructor(
     placementsByIndex: Map<number, TilePlacement>,
@@ -469,9 +502,11 @@ export class BoardObjectsManager {
           hopDurationSeconds: DEFAULT_HOP_DURATION_MS / 1000,
           targetPos: targetWorld.clone(),
           lastTileIndex: targetTileIndex,
+          lastStatus: player.status,
           hopProgress: 1,
           isHopping: false,
           settleProgress: 1,
+          specialTravel: null,
         };
         this.pawnHandles.set(player.id, handle);
       }
@@ -481,18 +516,67 @@ export class BoardObjectsManager {
         activePlayerId && player.id === activePlayerId,
       );
 
-      const tileChanged = handle.lastTileIndex !== targetTileIndex;
+      const prevTileIndex = handle.lastTileIndex;
+      const prevStatus = handle.lastStatus;
+      const tileChanged = prevTileIndex !== targetTileIndex;
+      handle.lastStatus = player.status;
       handle.targetPos.copy(targetWorld);
 
       if (tileChanged) {
+        const originPos = handle.currentPos.clone();
         handle.lastTileIndex = targetTileIndex;
-        handle.hopOrigin.copy(handle.currentPos);
-        handle.hopDurationSeconds = (movementAnimation?.playerId === player.id
-          ? movementAnimation.hopDurationMs
-          : DEFAULT_HOP_DURATION_MS) / 1000;
-        handle.hopProgress = 0;
-        handle.isHopping = handle.hopDurationSeconds > 0;
-        handle.settleProgress = 0;
+        handle.hopOrigin.copy(originPos);
+
+        const isAnimatedStep = movementAnimation?.playerId === player.id;
+        const justJailed =
+          !isAnimatedStep &&
+          player.status === "jailed" &&
+          prevStatus !== "jailed" &&
+          targetTileIndex === 9;
+        const sentToCourt =
+          !isAnimatedStep &&
+          !justJailed &&
+          targetTileIndex === 27 &&
+          prevTileIndex !== 27;
+        const tileDelta = Math.abs(targetTileIndex - prevTileIndex);
+        const isTollJump = !isAnimatedStep && !justJailed && !sentToCourt && tileDelta > 1;
+
+        if ((justJailed || sentToCourt) && !this.reducedMotion.matches) {
+          const escortKind = justJailed ? "police" : "prosecutor";
+          const { curve, duration } = this.startEscortVehicle(
+            escortKind,
+            prevTileIndex,
+            targetTileIndex,
+            originPos,
+            targetWorld,
+          );
+          handle.specialTravel = {
+            kind: escortKind === "police" ? "police" : "police",
+            curve,
+            elapsed: 0,
+            duration,
+          };
+          handle.isHopping = false;
+          handle.hopProgress = 1;
+        } else if (isTollJump && !this.reducedMotion.matches) {
+          const curve = this.startTollRoadBridge(originPos, targetWorld);
+          handle.specialTravel = {
+            kind: "toll",
+            curve,
+            elapsed: 0,
+            duration: 0.95,
+          };
+          handle.isHopping = false;
+          handle.hopProgress = 1;
+        } else {
+          handle.specialTravel = null;
+          handle.hopDurationSeconds = (isAnimatedStep
+            ? movementAnimation.hopDurationMs
+            : DEFAULT_HOP_DURATION_MS) / 1000;
+          handle.hopProgress = 0;
+          handle.isHopping = handle.hopDurationSeconds > 0;
+          handle.settleProgress = 0;
+        }
       }
     });
   }
@@ -728,27 +812,124 @@ export class BoardObjectsManager {
       this.ambientBoats.push({ group, ...spec });
     }
 
-    // 2 burung pengantar kecil melintas tinggi di atas kepulauan
+    // 2 burung pengantar kecil melintas tinggi di atas kepulauan (menghadap ke depan +Z)
     const wingGeo = this.registry.trackGeometry(
-      new THREE.BoxGeometry(0.24, 0.03, 0.09),
+      new THREE.BoxGeometry(0.24, 0.028, 0.09),
     );
+    const birdBodyGeo = this.registry.trackGeometry(
+      new THREE.ConeGeometry(0.055, 0.24, 6),
+    );
+    birdBodyGeo.rotateX(Math.PI / 2);
     const birdMat = this.registry.trackMaterial(
       new THREE.MeshBasicMaterial({ color: 0xffffff }),
     );
+    const beakMat = this.registry.trackMaterial(
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b }),
+    );
+    const beakGeo = this.registry.trackGeometry(
+      new THREE.ConeGeometry(0.025, 0.08, 5),
+    );
+    beakGeo.rotateX(Math.PI / 2);
     const birdSpecs = [
       { radius: 14.5, height: 3.8, speed: 0.16, phase: 1.1 },
       { radius: 18.2, height: 4.5, speed: -0.12, phase: 4.2 },
     ];
     for (const spec of birdSpecs) {
       const group = new THREE.Group();
+      const body = new THREE.Mesh(birdBodyGeo, birdMat);
+      const beak = new THREE.Mesh(beakGeo, beakMat);
+      beak.position.z = 0.14;
       const wingL = new THREE.Mesh(wingGeo, birdMat);
       wingL.position.x = -0.12;
       const wingR = new THREE.Mesh(wingGeo, birdMat);
       wingR.position.x = 0.12;
-      group.add(wingL, wingR);
+      group.add(body, beak, wingL, wingR);
       this.root.add(group);
       this.ambientBirds.push({ group, wingL, wingR, ...spec });
     }
+
+    // 1 pesawat terbang kecil melintas tinggi di langit kepulauan
+    const planeGroup = new THREE.Group();
+    const planeWhiteMat = this.registry.trackMaterial(
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }),
+    );
+    const planeRedMat = this.registry.trackMaterial(
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }),
+    );
+    const planeGlassMat = this.registry.trackMaterial(
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2 }),
+    );
+    const fuselageGeo = this.registry.trackGeometry(
+      new THREE.CapsuleGeometry(0.11, 0.56, 4, 8),
+    );
+    fuselageGeo.rotateX(Math.PI / 2);
+    const fuselage = new THREE.Mesh(fuselageGeo, planeWhiteMat);
+    const mainWingGeo = this.registry.trackGeometry(
+      new THREE.BoxGeometry(0.96, 0.03, 0.22),
+    );
+    const mainWing = new THREE.Mesh(mainWingGeo, planeWhiteMat);
+    mainWing.position.set(0, -0.01, 0.02);
+    const tailWingGeo = this.registry.trackGeometry(
+      new THREE.BoxGeometry(0.36, 0.025, 0.11),
+    );
+    const tailWing = new THREE.Mesh(tailWingGeo, planeRedMat);
+    tailWing.position.set(0, 0.04, -0.32);
+    const tailFinGeo = this.registry.trackGeometry(
+      new THREE.BoxGeometry(0.03, 0.2, 0.14),
+    );
+    const tailFin = new THREE.Mesh(tailFinGeo, planeRedMat);
+    tailFin.position.set(0, 0.12, -0.31);
+    const cockpitGeo = this.registry.trackGeometry(
+      new THREE.BoxGeometry(0.12, 0.07, 0.14),
+    );
+    const cockpit = new THREE.Mesh(cockpitGeo, planeGlassMat);
+    cockpit.position.set(0, 0.07, 0.22);
+    const propGeo = this.registry.trackGeometry(
+      new THREE.BoxGeometry(0.24, 0.025, 0.025),
+    );
+    const propeller = new THREE.Mesh(propGeo, planeGlassMat);
+    propeller.position.set(0, 0, 0.42);
+    planeGroup.add(fuselage, mainWing, tailWing, tailFin, cockpit, propeller);
+    planeGroup.scale.setScalar(1.15);
+    this.root.add(planeGroup);
+    this.ambientPlane = {
+      group: planeGroup,
+      propeller,
+      radius: 17.2,
+      height: 6.3,
+      speed: 0.14,
+    };
+
+    // Partikel cuaca 4 musim (ringan, bounded pool 24 partikel)
+    const weatherGeo = this.registry.trackGeometry(
+      new THREE.PlaneGeometry(0.16, 0.16),
+    );
+    for (let i = 0; i < 24; i += 1) {
+      const mat = this.registry.trackMaterial(
+        new THREE.MeshBasicMaterial({
+          color: 0xffb7d5,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      const mesh = new THREE.Mesh(weatherGeo, mat);
+      const x = ((i * 7.3) % 24) - 12;
+      const z = ((i * 11.1) % 24) - 12;
+      const y = 1.2 + ((i * 1.7) % 5.5);
+      mesh.position.set(x, y, z);
+      this.root.add(mesh);
+      this.weatherParticles.push({
+        mesh,
+        x,
+        y,
+        z,
+        fallSpeed: 0.65 + (i % 5) * 0.15,
+        swayPhase: i * 0.85,
+      });
+    }
+    this.applySeasonVisuals();
 
     // 2 riak air halus di lagun luar
     const waterRingGeo = this.registry.trackGeometry(
@@ -875,11 +1056,36 @@ export class BoardObjectsManager {
         bird.height + Math.sin(this.ambientTime * 1.4 + bird.phase) * 0.2,
         Math.sin(angle) * bird.radius,
       );
-      bird.group.rotation.y =
-        -angle + (bird.speed >= 0 ? Math.PI / 2 : -Math.PI / 2);
+      // Local +Z menghadap arah gerak tangensial (-sin, cos) atau (sin, -cos)
+      bird.group.rotation.y = bird.speed >= 0 ? -angle : -angle + Math.PI;
       const flap = Math.sin(this.ambientTime * 6.5 + bird.phase) * 0.38;
       bird.wingL.rotation.z = flap;
       bird.wingR.rotation.z = -flap;
+    }
+
+    if (this.ambientPlane) {
+      const pAngle = 0.9 + this.ambientTime * this.ambientPlane.speed;
+      this.ambientPlane.group.position.set(
+        Math.cos(pAngle) * this.ambientPlane.radius,
+        this.ambientPlane.height + Math.sin(this.ambientTime * 0.8) * 0.18,
+        Math.sin(pAngle) * this.ambientPlane.radius,
+      );
+      this.ambientPlane.group.rotation.y = -pAngle;
+      this.ambientPlane.group.rotation.z = -0.16;
+      this.ambientPlane.propeller.rotation.z += deltaSeconds * 28;
+    }
+
+    for (const wp of this.weatherParticles) {
+      wp.mesh.visible = !this.reducedMotion.matches;
+      if (!wp.mesh.visible) continue;
+      wp.y -= wp.fallSpeed * deltaSeconds * (this.season === "panas" ? 0.25 : 1);
+      if (wp.y < 0.3) {
+        wp.y = 6.8;
+      }
+      const sway = Math.sin(this.ambientTime * 1.8 + wp.swayPhase) * 0.45;
+      wp.mesh.position.set(wp.x + sway, wp.y, wp.z + sway * 0.5);
+      wp.mesh.rotation.x = this.ambientTime * 1.4 + wp.swayPhase;
+      wp.mesh.rotation.y = this.ambientTime * 1.1 + wp.swayPhase;
     }
 
     for (const ripple of this.ambientRipples) {
@@ -889,6 +1095,208 @@ export class BoardObjectsManager {
     }
 
     return !forceInit;
+  }
+
+  setSeason(season: SeasonType): void {
+    if (this.season === season) return;
+    this.season = season;
+    this.applySeasonVisuals();
+  }
+
+  private applySeasonVisuals(): void {
+    const palette: Record<SeasonType, { color: number; opacity: number; scale: number }> = {
+      semi: { color: 0xffb7d5, opacity: 0.78, scale: 1.0 },
+      panas: { color: 0xfde047, opacity: 0.42, scale: 0.65 },
+      gugur: { color: 0xf97316, opacity: 0.82, scale: 1.15 },
+      dingin: { color: 0xf8fafc, opacity: 0.88, scale: 0.9 },
+    };
+    const cfg = palette[this.season];
+    for (const wp of this.weatherParticles) {
+      wp.mesh.material.color.setHex(cfg.color);
+      wp.mesh.material.opacity = cfg.opacity;
+      wp.mesh.scale.setScalar(cfg.scale);
+    }
+  }
+
+  private clearTollRoadBridge(): void {
+    if (!this.tollRoadGroup) return;
+    this.root.remove(this.tollRoadGroup);
+    this.tollRoadGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.geometry?.dispose();
+        if (obj.material instanceof THREE.Material) obj.material.dispose();
+      }
+    });
+    this.tollRoadGroup = null;
+    this.tollRoadTimer = 0;
+  }
+
+  private startTollRoadBridge(
+    fromPos: THREE.Vector3,
+    toPos: THREE.Vector3,
+  ): THREE.CatmullRomCurve3 {
+    this.clearTollRoadBridge();
+    const start = new THREE.Vector3(fromPos.x, BOARD_DIMENSIONS.tileHeight + 0.08, fromPos.z);
+    const end = new THREE.Vector3(toPos.x, BOARD_DIMENSIONS.tileHeight + 0.08, toPos.z);
+    const mid = start.clone().lerp(end, 0.5);
+    mid.y += Math.min(2.6, Math.max(1.1, start.distanceTo(end) * 0.22));
+    const curve = new THREE.CatmullRomCurve3([start, mid, end]);
+
+    const group = new THREE.Group();
+    const roadGeo = new THREE.TubeGeometry(curve, 28, 0.16, 6, false);
+    const roadMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.65,
+      metalness: 0.1,
+    });
+    const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+    roadMesh.scale.set(1, 0.32, 1);
+
+    const stripeGeo = new THREE.TubeGeometry(curve, 28, 0.04, 4, false);
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const stripeMesh = new THREE.Mesh(stripeGeo, stripeMat);
+    stripeMesh.position.y = 0.04;
+    stripeMesh.scale.set(1, 0.25, 1);
+
+    group.add(roadMesh, stripeMesh);
+    this.root.add(group);
+    this.tollRoadGroup = group;
+    this.tollRoadTimer = 1.2;
+    return curve;
+  }
+
+  private clearPoliceEscort(): void {
+    if (this.policeCarGroup) {
+      this.root.remove(this.policeCarGroup);
+      this.policeCarGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry?.dispose();
+          if (obj.material instanceof THREE.Material) obj.material.dispose();
+        }
+      });
+    }
+    this.policeCarGroup = null;
+    this.policeBeaconRed = null;
+    this.policeBeaconBlue = null;
+    this.policeEscortCurve = null;
+    this.policeEscortElapsed = 0;
+  }
+
+  private buildPerimeterRouteCurve(
+    fromTileIndex: number,
+    toTileIndex: number,
+    fromPos: THREE.Vector3,
+    toPos: THREE.Vector3,
+  ): { curve: THREE.CatmullRomCurve3; steps: number } {
+    const total = this.placementsByIndex.size || 45;
+    const forward = (toTileIndex - fromTileIndex + total) % total;
+    const backward = (fromTileIndex - toTileIndex + total) % total;
+    const dir = forward <= backward ? 1 : -1;
+    const steps = Math.min(forward, backward);
+
+    const points: THREE.Vector3[] = [
+      new THREE.Vector3(fromPos.x, BOARD_DIMENSIONS.tileHeight + 0.08, fromPos.z),
+    ];
+    for (let k = 1; k < steps; k += 1) {
+      const idx = (fromTileIndex + dir * k + total) % total;
+      const placement = this.placementsByIndex.get(idx);
+      if (placement) {
+        points.push(
+          new THREE.Vector3(
+            placement.center.x,
+            BOARD_DIMENSIONS.tileHeight + 0.08,
+            placement.center.z,
+          ),
+        );
+      }
+    }
+    points.push(
+      new THREE.Vector3(toPos.x, BOARD_DIMENSIONS.tileHeight + 0.08, toPos.z),
+    );
+    if (points.length === 2) {
+      const mid = points[0].clone().lerp(points[1], 0.5);
+      mid.y += 0.25;
+      points.splice(1, 0, mid);
+    }
+    return {
+      curve: new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.35),
+      steps,
+    };
+  }
+
+  private startEscortVehicle(
+    kind: "police" | "prosecutor",
+    fromTileIndex: number,
+    toTileIndex: number,
+    fromPos: THREE.Vector3,
+    toPos: THREE.Vector3,
+  ): { curve: THREE.CatmullRomCurve3; duration: number } {
+    this.clearPoliceEscort();
+    const { curve, steps } = this.buildPerimeterRouteCurve(
+      fromTileIndex,
+      toTileIndex,
+      fromPos,
+      toPos,
+    );
+    const duration = Math.min(2.6, Math.max(1.25, 0.85 + steps * 0.08));
+
+    const car = new THREE.Group();
+    const isPolice = kind === "police";
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: isPolice ? 0xf8fafc : 0x14532d,
+      roughness: 0.35,
+    });
+    const cabinMat = new THREE.MeshStandardMaterial({
+      color: isPolice ? 0x1e3a8a : 0x0f172a,
+      roughness: 0.45,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: isPolice ? 0x2563eb : 0xeab308,
+      roughness: 0.3,
+    });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+    const beaconLeftMat = new THREE.MeshBasicMaterial({
+      color: isPolice ? 0xef4444 : 0xf59e0b,
+    });
+    const beaconRightMat = new THREE.MeshBasicMaterial({
+      color: isPolice ? 0x3b82f6 : 0xfef08a,
+    });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.2, 0.84), bodyMat);
+    body.position.y = 0.14;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 0.76), trimMat);
+    stripe.position.y = 0.16;
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.42), cabinMat);
+    cabin.position.set(0, 0.3, -0.04);
+    const beaconRed = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.1), beaconLeftMat);
+    beaconRed.position.set(-0.08, 0.41, -0.04);
+    const beaconBlue = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.1), beaconRightMat);
+    beaconBlue.position.set(0.08, 0.41, -0.04);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.06, 8);
+    wheelGeo.rotateZ(Math.PI / 2);
+    for (const [wx, wz] of [
+      [-0.22, 0.25],
+      [0.22, 0.25],
+      [-0.22, -0.25],
+      [0.22, -0.25],
+    ]) {
+      const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+      wheel.position.set(wx, 0.08, wz);
+      car.add(wheel);
+    }
+
+    car.add(body, stripe, cabin, beaconRed, beaconBlue);
+    const startPoint = curve.getPointAt(0);
+    car.position.copy(startPoint);
+    this.root.add(car);
+    this.policeCarGroup = car;
+    this.policeBeaconRed = beaconRed;
+    this.policeBeaconBlue = beaconBlue;
+    this.policeEscortCurve = curve;
+    this.policeEscortElapsed = 0;
+    this.policeEscortDuration = duration;
+    return { curve, duration };
   }
 
   private updateEffects(deltaSeconds: number): boolean {
@@ -939,6 +1347,36 @@ export class BoardObjectsManager {
       anyActive = true;
     }
 
+    if (this.tollRoadTimer > 0) {
+      this.tollRoadTimer -= deltaSeconds;
+      if (this.tollRoadTimer <= 0) {
+        this.clearTollRoadBridge();
+      } else {
+        anyActive = true;
+      }
+    }
+
+    if (this.policeCarGroup && this.policeEscortCurve) {
+      this.policeEscortElapsed += deltaSeconds;
+      const t = Math.min(1, this.policeEscortElapsed / this.policeEscortDuration);
+      const pos = this.policeEscortCurve.getPointAt(t);
+      const lookPos = this.policeEscortCurve.getPointAt(Math.min(1, t + 0.03));
+      this.policeCarGroup.position.copy(pos);
+      if (lookPos.distanceToSquared(pos) > 1e-6) {
+        this.policeCarGroup.lookAt(lookPos);
+      }
+      const flash = Math.floor(this.policeEscortElapsed * 12) % 2 === 0;
+      if (this.policeBeaconRed && this.policeBeaconBlue) {
+        this.policeBeaconRed.material.color.setHex(flash ? 0xff2222 : 0x450a0a);
+        this.policeBeaconBlue.material.color.setHex(flash ? 0x172554 : 0x3b82f6);
+      }
+      if (t >= 1) {
+        this.clearPoliceEscort();
+      } else {
+        anyActive = true;
+      }
+    }
+
     for (const handle of this.pawnHandles.values()) {
       if (this.reducedMotion.matches) {
         handle.currentPos.copy(handle.targetPos);
@@ -949,7 +1387,23 @@ export class BoardObjectsManager {
       const dz = handle.targetPos.z - handle.currentPos.z;
       const distSq = dx * dx + dz * dz;
 
-      if (!handle.isHopping && distSq > 1e-6) {
+      let hopLift = 0;
+      let scaleY = 1;
+      let scaleXZ = 1;
+
+      if (handle.specialTravel) {
+        handle.specialTravel.elapsed += deltaSeconds;
+        const t = Math.min(1, handle.specialTravel.elapsed / handle.specialTravel.duration);
+        const pos = handle.specialTravel.curve.getPointAt(t);
+        handle.currentPos.set(pos.x, pos.y, pos.z);
+        hopLift = pos.y - BOARD_DIMENSIONS.tileHeight + (handle.specialTravel.kind === "police" ? 0.22 : 0.08);
+        anyActive = true;
+        if (t >= 1) {
+          handle.specialTravel = null;
+          handle.settleProgress = 0;
+          this.triggerLandingRipple(handle.targetPos, 0x38bdf8);
+        }
+      } else if (!handle.isHopping && distSq > 1e-6) {
         handle.currentPos.x += dx * lerpFactor;
         handle.currentPos.z += dz * lerpFactor;
         anyActive = true;
@@ -957,10 +1411,6 @@ export class BoardObjectsManager {
         handle.currentPos.x = handle.targetPos.x;
         handle.currentPos.z = handle.targetPos.z;
       }
-
-      let hopLift = 0;
-      let scaleY = 1;
-      let scaleXZ = 1;
 
       if (handle.isHopping) {
         handle.hopProgress = Math.min(1, handle.hopProgress + deltaSeconds / handle.hopDurationSeconds);

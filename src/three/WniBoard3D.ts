@@ -11,7 +11,7 @@ import {
   type HoveredTileTooltip,
 } from "./BoardInteraction";
 import { DisposableRegistry } from "./BoardMaterials";
-import { BoardObjectsManager } from "./BoardObjects";
+import { BoardObjectsManager, type SeasonType } from "./BoardObjects";
 import type { CameraPresetKey } from "./boardConfig";
 
 export interface WniBoard3DCallbacks {
@@ -308,6 +308,22 @@ export class WniBoard3D {
         }, 90);
       }
   };
+
+  setSeason(season: SeasonType): void {
+    this.objectsManager.setSeason(season);
+    const skyColors: Record<SeasonType, number> = {
+      semi: 0xdff6fa,
+      panas: 0xd6f3ff,
+      gugur: 0xf4e8dc,
+      dingin: 0xdbeafe,
+    };
+    const skyHex = skyColors[season];
+    this.scene.background = new THREE.Color(skyHex);
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.color.setHex(skyHex);
+    }
+    this.markNeedsRender();
+  }
 
   setAmbientEnabled(enabled: boolean): void {
     this.objectsManager.setAmbientEnabled(enabled);

@@ -111,6 +111,8 @@ export class GameService {
     let nextState = state;
     while (
       nextState.phase !== "awaiting_end_turn" &&
+      nextState.phase !== "awaiting_roll" &&
+      nextState.phase !== "awaiting_prison_turn" &&
       nextState.phase !== "finished" &&
       !nextState.pendingDecision &&
       !nextState.pendingPayment
