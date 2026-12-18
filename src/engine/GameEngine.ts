@@ -2275,10 +2275,37 @@ export function dispatchGameAction(
       requirePhase(state, "awaiting_end_turn");
       nextState = { ...state, phase: "checking_game_over" };
       break;
-    case "END_PRISON_TURN":
+    case "END_PRISON_TURN": {
       requirePhase(state, "awaiting_prison_turn");
-      nextState = { ...state, phase: "checking_game_over" };
+      const player = state.players[state.currentPlayerIndex];
+      if (!player || player.status !== "jailed") {
+        nextState = { ...state, phase: "checking_game_over" };
+        break;
+      }
+      const nextRemaining = Math.max(0, player.prison.turnsRemaining - 1);
+      const released = nextRemaining === 0;
+      nextState = {
+        ...state,
+        players: state.players.map((p) =>
+          p.id === player.id
+            ? released
+              ? { ...p, status: "active" as const, prison: { turnsRemaining: 0 } }
+              : { ...p, prison: { turnsRemaining: nextRemaining } }
+            : p,
+        ),
+        phase: "checking_game_over",
+        logs: [
+          ...state.logs,
+          createLog(
+            state,
+            released
+              ? `${player.name} menyelesaikan masa tahanan di Lapas dan kini bebas.`
+              : `${player.name} melewati giliran di Lapas (sisa ${nextRemaining} giliran).`,
+          ),
+        ],
+      };
       break;
+    }
     case "TELEPORT_PLAYER":
       requirePhase(state, "resolving_destination");
       nextState = applyMovement(state, {
@@ -2581,11 +2608,27 @@ export function dispatchGameAction(
         }
       }
       let settledCash = player.cash;
+      const bankruptcyTransactions =
+        settledCash > 0
+          ? [
+              ...state.transactions,
+              {
+                id: `bankrupt-${state.revision}-${player.id}`,
+                payerId: player.id,
+                payeeId: pending.payeeId,
+                amount: settledCash,
+                reason: "bankruptcy_settlement",
+                source: action.id,
+                turn: state.turnNumber,
+              },
+            ]
+          : state.transactions;
       let updatedState: GameState = {
         ...state,
         pendingPayment: null,
         pendingDecision: null,
         propertyStates: nextProps,
+        transactions: bankruptcyTransactions,
         players: state.players.map((p) =>
           p.id === player.id
             ? { ...p, cash: 0, status: "bankrupt" as const }

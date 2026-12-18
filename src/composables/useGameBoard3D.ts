@@ -99,5 +99,7 @@ export function useGameBoard3D(options: UseGameBoard3DOptions) {
     zoomBy: (factor: number) => boardInstance.value?.zoomBy(factor),
     setAmbientEnabled: (enabled: boolean) =>
       boardInstance.value?.setAmbientEnabled(enabled),
+    setSeason: (season: "semi" | "panas" | "gugur" | "dingin") =>
+      boardInstance.value?.setSeason(season),
   };
 }

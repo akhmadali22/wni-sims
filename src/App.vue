@@ -256,11 +256,34 @@ let boardEventTimer: ReturnType<typeof setTimeout> | undefined;
 const seenEventLogs = new Set<string>();
 const activeGlobalEvent = ref<GlobalEventSnapshot | null>(null);
 const lastSeenGlobalEventId = ref<string | null>(null);
+interface PovPopupNotice {
+  id: string;
+  playerId: string;
+  playerName: string;
+  playerColor: string;
+  icon: string;
+  title: string;
+  detail: string;
+  tone: "gain" | "loss" | "jail" | "toll" | "neutral";
+  isLocalPov: boolean;
+}
+const povPopup = ref<PovPopupNotice | null>(null);
+let povPopupTimer: ReturnType<typeof setTimeout> | undefined;
 function clearFeedback() {
   clearTimeout(feedbackTimer);
   financialFeedback.value = [];
   clearTimeout(boardEventTimer);
   boardEvents.value = [];
+  clearTimeout(povPopupTimer);
+  povPopup.value = null;
+}
+
+function triggerPovPopup(notice: PovPopupNotice) {
+  clearTimeout(povPopupTimer);
+  povPopup.value = notice;
+  povPopupTimer = setTimeout(() => {
+    povPopup.value = null;
+  }, 2600);
 }
 
 watch([activeGameState, presentationBusy], ([next, busy], [previous]) => {
@@ -280,6 +303,36 @@ watch([activeGameState, presentationBusy], ([next, busy], [previous]) => {
     return;
   }
   if (busy) return;
+  const localActorId = isMultiplayerPlaying.value ? mp.myEnginePlayerId.value : null;
+  // Deteksi masuk penjara atau dijemput ke pengadilan untuk POV popup
+  for (const np of next.players) {
+    const pp = previous.players.find((p) => p.id === np.id);
+    if (pp && pp.status !== "jailed" && np.status === "jailed") {
+      triggerPovPopup({
+        id: `jail-${next.revision}-${np.id}`,
+        playerId: np.id,
+        playerName: np.name,
+        playerColor: np.color,
+        icon: "🚓",
+        title: "DICIDUK MOBIL POLISI!",
+        detail: `${np.name} dijemput keliling papan menuju Lapas`,
+        tone: "jail",
+        isLocalPov: !localActorId || localActorId === np.id,
+      });
+    } else if (pp && pp.position !== 27 && np.position === 27 && np.status !== "jailed") {
+      triggerPovPopup({
+        id: `court-${next.revision}-${np.id}`,
+        playerId: np.id,
+        playerName: np.name,
+        playerColor: np.color,
+        icon: "⚖️",
+        title: "DIJEMPUT MOBIL JAKSA!",
+        detail: `${np.name} dikawal menuju kotak Pengadilan`,
+        tone: "loss",
+        isLocalPov: !localActorId || localActorId === np.id,
+      });
+    }
+  }
   if (
     next.lastGlobalEvent &&
     next.lastGlobalEvent.id !== lastSeenGlobalEventId.value
@@ -315,6 +368,46 @@ watch([activeGameState, presentationBusy], ([next, busy], [previous]) => {
   clearTimeout(feedbackTimer);
   financialFeedback.value = [...financialFeedback.value, ...entries].slice(-4);
   feedbackTimer = setTimeout(clearFeedback, 2500);
+
+  // Tampilkan POV Pop-up ekspresif untuk transaksi utama pemain bersangkutan
+  const latestTx = next.transactions[next.transactions.length - 1];
+  if (latestTx) {
+    const affectedId =
+      latestTx.payerId !== "state" ? latestTx.payerId : latestTx.payeeId;
+    const affectedPlayer = next.players.find((p) => p.id === affectedId);
+    if (affectedPlayer) {
+      const moneyText = `Rp${latestTx.amount.toLocaleString("id-ID")}`;
+      const isGain = latestTx.payeeId === affectedPlayer.id;
+      const reasonMeta: Record<string, { icon: string; title: string; tone: PovPopupNotice["tone"] }> = {
+        start_salary: { icon: "💰", title: "GAJI MELEWATI START!", tone: "gain" },
+        buy_property: { icon: "👑", title: "KOTA BERHASIL DIBELI!", tone: "neutral" },
+        toll_usage: { icon: "🛣️", title: "MELINTAS JALAN TOL!", tone: "toll" },
+        tol_fee: { icon: "🛣️", title: "MELINTAS JALAN TOL!", tone: "toll" },
+        disaster_card: { icon: "⚠️", title: "KENA MUSIBAH!", tone: "loss" },
+        destiny_gain: { icon: "✦", title: "BERKAH TAKDIR!", tone: "gain" },
+        destiny_transfer: { icon: "✦", title: isGain ? "BERKAH TAKDIR!" : "UJIAN TAKDIR!", tone: isGain ? "gain" : "loss" },
+        destiny_card: { icon: "✦", title: isGain ? "BERKAH TAKDIR!" : "UJIAN TAKDIR!", tone: isGain ? "gain" : "loss" },
+        property_rent: { icon: "🏠", title: "BAYAR SEWA KOTA!", tone: "loss" },
+        pungli_parking: { icon: "🚧", title: "PARKIRAN PUNGLI!", tone: "loss" },
+        annual_tax: { icon: "🧾", title: "PAJAK TAHUNAN!", tone: "loss" },
+        traffic_fine: { icon: "🚨", title: "KENA TILANG!", tone: "loss" },
+      };
+      const meta = reasonMeta[latestTx.reason];
+      if (meta) {
+        triggerPovPopup({
+          id: `tx-${latestTx.id}`,
+          playerId: affectedPlayer.id,
+          playerName: affectedPlayer.name,
+          playerColor: affectedPlayer.color,
+          icon: meta.icon,
+          title: meta.title,
+          detail: `${affectedPlayer.name} ${isGain ? "+" : "−"}${moneyText}`,
+          tone: meta.tone,
+          isLocalPov: !localActorId || localActorId === affectedPlayer.id,
+        });
+      }
+    }
+  }
 }, { flush: "post" });
 
 watch(isPlayingNow, (playing) => {
@@ -808,6 +901,7 @@ if (import.meta.env.DEV) {
             <PlayerPanel
               :players="activeGameState.players"
               :current-player-id="activeTurnPlayer.id"
+              :property-states="activeGameState.propertyStates"
             />
           </template>
 
@@ -1406,7 +1500,8 @@ if (import.meta.env.DEV) {
                     class="buy-property-button"
                     type="button"
                     :disabled="
-                      isMultiplayerPlaying && mp.isGameActionPending.value
+                      presentationBusy ||
+                      (isMultiplayerPlaying && mp.isGameActionPending.value)
                     "
                     @click="handleUseJailEscapeCard"
                   >
@@ -1416,6 +1511,7 @@ if (import.meta.env.DEV) {
                     class="buy-property-button"
                     type="button"
                     :disabled="
+                      presentationBusy ||
                       activeTurnPlayer.cash < PRISON_BAIL_FEE ||
                       (isMultiplayerPlaying && mp.isGameActionPending.value)
                     "
@@ -1427,7 +1523,8 @@ if (import.meta.env.DEV) {
                     class="context-chip-btn"
                     type="button"
                     :disabled="
-                      isMultiplayerPlaying && mp.isGameActionPending.value
+                      presentationBusy ||
+                      (isMultiplayerPlaying && mp.isGameActionPending.value)
                     "
                     @click="handleRollPrisonEscape"
                   >
@@ -1437,7 +1534,8 @@ if (import.meta.env.DEV) {
                     class="end-turn-button"
                     type="button"
                     :disabled="
-                      isMultiplayerPlaying && mp.isGameActionPending.value
+                      presentationBusy ||
+                      (isMultiplayerPlaying && mp.isGameActionPending.value)
                     "
                     @click="handleFinishPrisonTurn"
                   >
@@ -1448,21 +1546,49 @@ if (import.meta.env.DEV) {
             </div>
           </template>
 
-          <!-- Notifikasi Event Ringkas di Atas Papan -->
+          <!-- Tumpukan Notifikasi & POV Pop-up Terpadu (Anti-Tumpuk) -->
           <div
-            v-if="boardEvents.length"
-            class="board-event-banner"
-            role="status"
+            v-if="povPopup || boardEvents.length"
+            class="board-notification-stack"
             aria-live="polite"
           >
-            <span
-              v-for="ev in boardEvents"
-              :key="ev.id"
-              class="board-event-pill"
-              :class="`board-event-pill--${ev.kind}`"
+            <Transition name="pov-pop">
+              <div
+                v-if="povPopup"
+                :key="povPopup.id"
+                class="pov-popup-card"
+                :class="[
+                  `pov-popup-card--${povPopup.tone}`,
+                  { 'pov-popup-card--mine': povPopup.isLocalPov },
+                ]"
+                :style="{ '--pov-color': povPopup.playerColor }"
+                role="status"
+              >
+                <span class="pov-popup-card__icon" aria-hidden="true">{{ povPopup.icon }}</span>
+                <div class="pov-popup-card__body">
+                  <span class="pov-popup-card__kicker">
+                    {{ povPopup.isLocalPov ? "POV Giliran Anda" : povPopup.playerName }}
+                  </span>
+                  <strong>{{ povPopup.title }}</strong>
+                  <small>{{ povPopup.detail }}</small>
+                </div>
+              </div>
+            </Transition>
+
+            <div
+              v-if="boardEvents.length"
+              class="board-event-banner"
+              role="status"
             >
-              {{ ev.text }}
-            </span>
+              <span
+                v-for="ev in boardEvents"
+                :key="ev.id"
+                class="board-event-pill"
+                :class="`board-event-pill--${ev.kind}`"
+              >
+                {{ ev.text }}
+              </span>
+            </div>
           </div>
 
           <!-- Collapsible Activity Log Drawer -->

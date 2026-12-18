@@ -176,4 +176,85 @@ describe("animated roll orchestration", () => {
     game.skipPendingProperty();
     expect(game.state.value?.phase).toBe("awaiting_end_turn");
   });
+
+  it("declareBankruptcy memproses bangkrut dan rotasi giliran tanpa error fase", () => {
+    const game = useGame({ prefersReducedMotion: () => true });
+    game.startGame(["Ali", "Budi"]);
+    expect(game.state.value).not.toBeNull();
+    game.state.value = {
+      ...game.state.value!,
+      pendingPayment: {
+        id: "debt-1",
+        payerId: game.state.value!.players[0].id,
+        payeeId: "state",
+        amount: 20_000_000,
+        reason: "annual_tax",
+        source: "test",
+        shortfall: 10_000_000,
+      },
+      phase: "resolving_destination",
+    };
+
+    game.declareBankruptcy();
+
+    expect(game.state.value?.players[0].status).toBe("bankrupt");
+    expect(game.state.value?.players[0].cash).toBe(0);
+    expect(game.state.value?.currentPlayerIndex).toBe(1);
+    expect(game.state.value?.phase).toBe("awaiting_roll");
+  });
+
+  it("rollPrisonEscape gagal kembar berotasi bersih & berhasil kembar membebaskan pemain", async () => {
+    let dicePair: [number, number] = [2, 5];
+    const game = useGame({
+      rollDice: () => dicePair,
+      prefersReducedMotion: () => true,
+    });
+    game.startGame(["Ali", "Budi"]);
+    game.state.value = {
+      ...game.state.value!,
+      phase: "awaiting_prison_turn",
+      players: game.state.value!.players.map((p, idx) =>
+        idx === 0
+          ? { ...p, position: 9, status: "jailed", prison: { turnsRemaining: 3 } }
+          : p,
+      ),
+    };
+
+    await game.rollPrisonEscape();
+    expect(game.state.value?.players[0].status).toBe("jailed");
+    expect(game.state.value?.players[0].prison.turnsRemaining).toBe(2);
+    expect(game.state.value?.currentPlayerIndex).toBe(1);
+    expect(game.state.value?.phase).toBe("awaiting_roll");
+
+    // Kembalikan ke giliran Ali dan lempar dadu kembar (3, 3) -> keluar & bergerak ke petak 15 (Takdir)
+    dicePair = [3, 3];
+    game.state.value = {
+      ...game.state.value!,
+      currentPlayerIndex: 0,
+      phase: "awaiting_prison_turn",
+    };
+    await game.rollPrisonEscape();
+    expect(game.state.value?.players[0].status).toBe("active");
+    expect(game.state.value?.players[0].prison.turnsRemaining).toBe(0);
+    expect(game.state.value?.players[0].position).toBe(15);
+  });
+
+  it("finishPrisonTurn mengurangi sisa giliran Lapas hingga bebas otomatis", () => {
+    const game = useGame({ prefersReducedMotion: () => true });
+    game.startGame(["Ali", "Budi"]);
+    game.state.value = {
+      ...game.state.value!,
+      phase: "awaiting_prison_turn",
+      players: game.state.value!.players.map((p, idx) =>
+        idx === 0
+          ? { ...p, position: 9, status: "jailed", prison: { turnsRemaining: 1 } }
+          : p,
+      ),
+    };
+
+    game.finishPrisonTurn();
+    expect(game.state.value?.players[0].status).toBe("active");
+    expect(game.state.value?.players[0].prison.turnsRemaining).toBe(0);
+    expect(game.state.value?.currentPlayerIndex).toBe(1);
+  });
 });

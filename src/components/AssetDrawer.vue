@@ -22,6 +22,7 @@ const emit = defineEmits<{
 
 const isOpen = ref(false);
 const selectedPlayerId = ref<PlayerId | null>(null);
+const activeSubTab = ref<"portfolio" | "cashflow">("portfolio");
 
 const activeTurnPlayer = computed(
   () => props.gameState.players[props.gameState.currentPlayerIndex] ?? null,
@@ -175,6 +176,90 @@ const inspectedInventoryCards = computed(() => {
   });
 });
 
+const REASON_LABELS: Record<string, string> = {
+  start_salary: "Gaji Melewati Start",
+  buy_property: "Beli Properti",
+  property_rent: "Sewa Properti",
+  build_subsidy: "Bangun Rumah Subsidi",
+  build_house: "Bangun Rumah Subsidi",
+  upgrade_okb: "Upgrade Rumah OKB",
+  asset_liquidation: "Likuidasi Aset (50%)",
+  liquidation: "Likuidasi Aset (50%)",
+  prison_bail: "Tebusan Lapas",
+  annual_tax: "Pajak Tahunan",
+  pungli_parking: "Parkiran Pungli",
+  toll_usage: "Tarif Gerbang Tol",
+  tol_fee: "Tarif Gerbang Tol",
+  traffic_fine: "Denda Tilang",
+  court_compensation: "Kompensasi Pengadilan",
+  court_fine: "Denda Pengadilan",
+  court_cash_seizure: "Penyitaan Kas Pengadilan",
+  court_seizure: "Penyitaan Kas Pengadilan",
+  disaster_card: "Dampak Kartu Musibah",
+  destiny_gain: "Berkah Kartu Takdir",
+  destiny_transfer: "Transfer Kartu Takdir",
+  destiny_card: "Efek Kartu Takdir",
+  global_event: "Event Global Nasional",
+  bankruptcy_settlement: "Penyelesaian Kebangkrutan",
+};
+
+function formatReasonLabel(reason: string): string {
+  if (reason.startsWith("global_event:")) {
+    return "Event Global Nasional";
+  }
+  return REASON_LABELS[reason] ?? reason;
+}
+
+const playerById = computed(
+  () => new Map(props.gameState.players.map((p) => [p.id, p])),
+);
+
+const totalAssetValue = computed(() =>
+  portfolioByIsland.value.reduce(
+    (sum, group) =>
+      sum + group.items.reduce((s, item) => s + item.investmentCost, 0),
+    0,
+  ),
+);
+
+const totalWealth = computed(
+  () => (inspectedPlayer.value?.cash ?? 0) + totalAssetValue.value,
+);
+
+const playerCashFlow = computed(() => {
+  const player = inspectedPlayer.value;
+  if (!player) return [];
+  const entries = props.gameState.transactions
+    .filter((tx) => tx.payerId === player.id || tx.payeeId === player.id)
+    .map((tx) => {
+      const isIncoming = tx.payeeId === player.id;
+      const otherId = isIncoming ? tx.payerId : tx.payeeId;
+      const otherName =
+        otherId === "state"
+          ? "Negara"
+          : (playerById.value.get(otherId)?.name ?? otherId);
+      return {
+        id: tx.id,
+        turn: tx.turn,
+        amount: tx.amount,
+        isIncoming,
+        label: formatReasonLabel(tx.reason),
+        counterparty: isIncoming ? `Dari ${otherName}` : `Ke ${otherName}`,
+      };
+    });
+  return entries.reverse();
+});
+
+const cashFlowTotals = computed(() => {
+  let inflow = 0;
+  let outflow = 0;
+  for (const item of playerCashFlow.value) {
+    if (item.isIncoming) inflow += item.amount;
+    else outflow += item.amount;
+  }
+  return { inflow, outflow, net: inflow - outflow };
+});
+
 function formatRupiah(amount: number): string {
   return `Rp${amount.toLocaleString("id-ID")}`;
 }
@@ -267,13 +352,37 @@ function handleFocusProperty(tileIndex: number) {
             <strong>{{ formatRupiah(inspectedPlayer.cash) }}</strong>
           </div>
           <div class="asset-stat">
-            <span>Tanah</span>
-            <strong>{{ totalLandCount }} kota</strong>
+            <span>Total Kekayaan</span>
+            <strong>{{ formatRupiah(totalWealth) }}</strong>
           </div>
           <div class="asset-stat">
-            <span>Bangunan</span>
-            <strong>{{ totalBuildingCount }} unit</strong>
+            <span>Tanah · Bangunan</span>
+            <strong>{{ totalLandCount }} kota · {{ totalBuildingCount }}</strong>
           </div>
+        </div>
+
+        <!-- Sub-tab: Portofolio vs Mutasi Kas -->
+        <div class="asset-subtabs" role="tablist" aria-label="Tampilan detail pemain">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeSubTab === 'portfolio'"
+            class="asset-subtab"
+            :class="{ 'is-active': activeSubTab === 'portfolio' }"
+            @click="activeSubTab = 'portfolio'"
+          >
+            Portofolio ({{ totalLandCount }})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeSubTab === 'cashflow'"
+            class="asset-subtab"
+            :class="{ 'is-active': activeSubTab === 'cashflow' }"
+            @click="activeSubTab = 'cashflow'"
+          >
+            Mutasi Kas ({{ playerCashFlow.length }})
+          </button>
         </div>
 
         <!-- Inventaris Kartu Perlindungan / Item -->
@@ -293,7 +402,7 @@ function handleFocusProperty(tileIndex: number) {
         </section>
 
         <!-- Daftar Portofolio per Pulau -->
-        <div class="asset-portfolio-scroll">
+        <div v-if="activeSubTab === 'portfolio'" class="asset-portfolio-scroll">
           <div v-if="portfolioByIsland.length === 0" class="asset-empty">
             <p>{{ inspectedPlayer.name }} belum memiliki sertifikat properti.</p>
           </div>
@@ -342,6 +451,45 @@ function handleFocusProperty(tileIndex: number) {
               </dl>
             </article>
           </section>
+        </div>
+
+        <!-- Mutasi Kas / Cash Flow per Pemain -->
+        <div v-else class="asset-portfolio-scroll">
+          <div class="cashflow-summary">
+            <div class="cashflow-pill cashflow-pill--in">
+              <span>Masuk</span>
+              <strong>+{{ formatRupiah(cashFlowTotals.inflow) }}</strong>
+            </div>
+            <div class="cashflow-pill cashflow-pill--out">
+              <span>Keluar</span>
+              <strong>-{{ formatRupiah(cashFlowTotals.outflow) }}</strong>
+            </div>
+            <div class="cashflow-pill">
+              <span>Bersih</span>
+              <strong>{{ cashFlowTotals.net >= 0 ? "+" : "-" }}{{ formatRupiah(Math.abs(cashFlowTotals.net)) }}</strong>
+            </div>
+          </div>
+
+          <div v-if="playerCashFlow.length === 0" class="asset-empty">
+            <p>Belum ada mutasi transaksi untuk {{ inspectedPlayer.name }}.</p>
+          </div>
+
+          <ul v-else class="cashflow-list">
+            <li
+              v-for="tx in playerCashFlow"
+              :key="tx.id"
+              class="cashflow-item"
+              :class="tx.isIncoming ? 'cashflow-item--in' : 'cashflow-item--out'"
+            >
+              <div class="cashflow-item__left">
+                <strong>{{ tx.label }}</strong>
+                <small>Giliran {{ tx.turn }} · {{ tx.counterparty }}</small>
+              </div>
+              <span class="cashflow-item__amount">
+                {{ tx.isIncoming ? "+" : "-" }}{{ formatRupiah(tx.amount) }}
+              </span>
+            </li>
+          </ul>
         </div>
       </aside>
     </Transition>
@@ -613,6 +761,114 @@ function handleFocusProperty(tileIndex: number) {
 .asset-card__metrics dd {
   margin: 0;
   font-weight: 700;
+}
+
+.asset-subtabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.asset-subtab {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid #cde2d6;
+  background: #f4faf6;
+  color: #29513f;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.asset-subtab.is-active {
+  background: #167956;
+  border-color: #167956;
+  color: #ffffff;
+}
+
+.cashflow-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.cashflow-pill {
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid #d5e6dc;
+  background: #f7fbf9;
+  display: grid;
+  gap: 2px;
+}
+
+.cashflow-pill span {
+  font-size: 10px;
+  color: #537060;
+  font-weight: 700;
+}
+
+.cashflow-pill strong {
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.cashflow-pill--in strong {
+  color: #156c44;
+}
+
+.cashflow-pill--out strong {
+  color: #b53528;
+}
+
+.cashflow-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.cashflow-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #dcebe2;
+  background: #ffffff;
+}
+
+.cashflow-item__left {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.cashflow-item__left strong {
+  font-size: 12px;
+  color: #162a22;
+}
+
+.cashflow-item__left small {
+  font-size: 10.5px;
+  color: #5b7768;
+}
+
+.cashflow-item__amount {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.cashflow-item--in .cashflow-item__amount {
+  color: #156c44;
+}
+
+.cashflow-item--out .cashflow-item__amount {
+  color: #b53528;
 }
 
 .asset-drawer-enter-active,

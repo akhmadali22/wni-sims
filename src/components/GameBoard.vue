@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { board, ISLANDS } from "../data/board";
 import { getTileDetails } from "../data/tileDetails";
 import type { Player, PropertyState } from "../types/game";
 import type { PawnMovementAnimation } from "../animation/pawnMovement";
 import { useGameBoard3D } from "../composables/useGameBoard3D";
+import type { SeasonType } from "../three/BoardObjects";
 import type { CameraPresetKey } from "../three/boardConfig";
 import TileInspector from "./TileInspector.vue";
 
@@ -25,6 +26,35 @@ const selectedTileIndex = ref<number | null>(null);
 const isCameraMenuOpen = ref(false);
 const dismissPortraitHint = ref(false);
 const isAmbientEnabled = ref(true);
+const SEASONS: readonly { id: SeasonType; icon: string; label: string }[] = [
+  { id: "semi", icon: "🌸", label: "Semi" },
+  { id: "panas", icon: "☀️", label: "Kemarau" },
+  { id: "gugur", icon: "🍂", label: "Gugur" },
+  { id: "dingin", icon: "❄️", label: "Salju" },
+];
+const seasonIndex = ref(0);
+const currentSeason = computed(() => SEASONS[seasonIndex.value] ?? SEASONS[0]);
+let seasonTimer: ReturnType<typeof setInterval> | null = null;
+
+function cycleSeason(): void {
+  seasonIndex.value = (seasonIndex.value + 1) % SEASONS.length;
+  setSeason(currentSeason.value.id);
+}
+
+onMounted(() => {
+  seasonTimer = setInterval(() => {
+    if (isAmbientEnabled.value && !document.hidden) {
+      cycleSeason();
+    }
+  }, 24000);
+});
+
+onBeforeUnmount(() => {
+  if (seasonTimer) {
+    clearInterval(seasonTimer);
+    seasonTimer = null;
+  }
+});
 
 const selectedTileDetails = computed(() =>
   selectedTileIndex.value === null
@@ -67,6 +97,7 @@ const {
   resetCameraView,
   zoomBy,
   setAmbientEnabled,
+  setSeason,
 } = useGameBoard3D({
   containerRef: viewportRef,
   players: () => props.players,
@@ -157,6 +188,15 @@ const orderedIslands = computed(() =>
         >
           <span>Kamera</span>
           <small>{{ cameraState.viewLabel }}</small>
+        </button>
+        <button
+          type="button"
+          class="hud-pill-btn"
+          aria-label="Ganti musim cuaca 4 musim"
+          title="Klik untuk mengganti musim"
+          @click="cycleSeason"
+        >
+          <span>{{ currentSeason.icon }} {{ currentSeason.label }}</span>
         </button>
         <button
           type="button"
@@ -364,9 +404,10 @@ const orderedIslands = computed(() =>
   right: max(8px, env(safe-area-inset-right));
   z-index: 30;
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
   pointer-events: none;
 }
 
@@ -375,21 +416,21 @@ const orderedIslands = computed(() =>
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .hud-topbar-main {
   min-width: 0;
-  flex: 1 1 auto;
-}
-
-@media (max-width: 1100px) {
-  .hud-topbar { flex-wrap: wrap; }
-  .hud-topbar-main { flex-basis: 100%; }
+  flex: 1 1 620px;
+  flex-wrap: wrap;
 }
 
 .hud-camera-bar {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+  max-width: 100%;
   padding: 5px 8px;
   border: 1px solid rgb(186 218 206 / 90%);
   border-radius: 14px;

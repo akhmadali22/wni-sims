@@ -87,6 +87,8 @@ export function useGame(options: UseGameOptions = {}) {
     let nextState = gameState;
     while (
       nextState.phase !== "awaiting_end_turn" &&
+      nextState.phase !== "awaiting_roll" &&
+      nextState.phase !== "awaiting_prison_turn" &&
       nextState.phase !== "finished" &&
       !nextState.pendingDecision &&
       !nextState.pendingPayment
@@ -138,27 +140,11 @@ export function useGame(options: UseGameOptions = {}) {
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   }
 
-  async function throwDice() {
-    if (!state.value) {
-      throw new Error("Permainan belum dimulai.");
-    }
-    if (movementAnimation.value || state.value.phase !== "awaiting_roll") {
-      throw new Error("Aksi dadu tidak tersedia saat ini.");
-    }
-
-    const player = currentPlayer.value;
-    if (!player) {
-      throw new Error("Pemain aktif tidak ditemukan.");
-    }
-
-    const dice = options.rollDice?.() ?? rollDice();
-    const rolledState = dispatchGameAction(state.value, {
-      id: actionId(state.value, "roll"),
-      type: "ROLL_DICE",
-      dice,
-    });
+  async function animatePendingDiceMovement(
+    rolledState: GameState,
+    startPosition: number,
+  ): Promise<void> {
     const pendingMovement = rolledState.pendingMovement;
-
     if (
       pendingMovement?.cause !== "dice" ||
       pendingMovement.steps === undefined
@@ -167,14 +153,14 @@ export function useGame(options: UseGameOptions = {}) {
     }
 
     const path = buildMovementPath(
-      player.position,
+      startPosition,
       pendingMovement.steps,
       board.length,
     );
     const runId = ++animationRunId;
     state.value = rolledState;
     movementAnimation.value = createPawnMovementAnimation(
-      player.id,
+      pendingMovement.playerId,
       path,
       prefersReducedMotion() ? 0 : hopDurationMs,
     );
@@ -185,7 +171,7 @@ export function useGame(options: UseGameOptions = {}) {
       if (prefersReducedMotion()) {
         movementAnimation.value = {
           ...movementAnimation.value,
-          currentTile: path.at(-1) ?? player.position,
+          currentTile: path.at(-1) ?? startPosition,
           currentStep: pendingMovement.steps,
           isFinalHop: true,
         };
@@ -219,6 +205,28 @@ export function useGame(options: UseGameOptions = {}) {
         movementAnimation.value = null;
       }
     }
+  }
+
+  async function throwDice() {
+    if (!state.value) {
+      throw new Error("Permainan belum dimulai.");
+    }
+    if (movementAnimation.value || state.value.phase !== "awaiting_roll") {
+      throw new Error("Aksi dadu tidak tersedia saat ini.");
+    }
+
+    const player = currentPlayer.value;
+    if (!player) {
+      throw new Error("Pemain aktif tidak ditemukan.");
+    }
+
+    const dice = options.rollDice?.() ?? rollDice();
+    const rolledState = dispatchGameAction(state.value, {
+      id: actionId(state.value, "roll"),
+      type: "ROLL_DICE",
+      dice,
+    });
+    await animatePendingDiceMovement(rolledState, player.position);
   }
 
   function cancelMovementAnimation() {
@@ -358,8 +366,15 @@ export function useGame(options: UseGameOptions = {}) {
     });
   }
 
-  function rollPrisonEscape() {
+  async function rollPrisonEscape() {
     if (!state.value) throw new Error("Permainan belum dimulai.");
+    if (movementAnimation.value || state.value.phase !== "awaiting_prison_turn") {
+      throw new Error("Aksi dadu penjara tidak tersedia saat ini.");
+    }
+    const player = currentPlayer.value;
+    if (!player) {
+      throw new Error("Pemain aktif tidak ditemukan.");
+    }
     const dice = options.rollDice?.() ?? rollDice();
     const rolled = dispatchGameAction(state.value, {
       id: actionId(state.value, "prison-roll"),
@@ -367,7 +382,7 @@ export function useGame(options: UseGameOptions = {}) {
       dice,
     });
     if (rolled.phase === "moving") {
-      state.value = resolvePendingMovement(rolled);
+      await animatePendingDiceMovement(rolled, player.position);
     } else {
       state.value = advancePostDestination(rolled);
     }
