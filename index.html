@@ -198,7 +198,50 @@
     <script>
       (function () {
         var el = document.getElementById("wni-preboot-loader");
-        if (!el) return;
+        if (!el || el.dataset.prebootInitialized === "1") return;
+        el.dataset.prebootInitialized = "1";
+
+        var PREBOOT_MESSAGES = [
+          "Mempersiapkan WNI Simulator...",
+          "Mempersiapkan Pidato Presiden...",
+          "Menghitung Kurs Rupiah Terhadap USD...",
+          "Memperbesar Pemasukan Pajak...",
+          "Melawan Antek-Antek Asing...",
+          "Mengukur Lahan Sawit...",
+        ];
+        var PREBOOT_INTERVAL_MS = 4000;
+        var messageIndex = 0;
+        var rotationTimer = null;
+
+        function setPrebootMessage(text) {
+          var msgEl = el.querySelector("[data-preboot-message]");
+          if (msgEl) msgEl.textContent = text;
+        }
+
+        function stopMessageRotation() {
+          if (rotationTimer !== null) {
+            window.clearInterval(rotationTimer);
+            rotationTimer = null;
+          }
+        }
+
+        function startMessageRotation() {
+          if (rotationTimer !== null) return;
+          if (el.dataset.dismissed === "1" || !el.parentNode) return;
+          if (el.dataset.error !== "1") {
+            setPrebootMessage(PREBOOT_MESSAGES[messageIndex]);
+          }
+          rotationTimer = window.setInterval(function () {
+            if (el.dataset.dismissed === "1" || !el.parentNode) {
+              stopMessageRotation();
+              return;
+            }
+            if (el.dataset.error === "1") return;
+            messageIndex = (messageIndex + 1) % PREBOOT_MESSAGES.length;
+            setPrebootMessage(PREBOOT_MESSAGES[messageIndex]);
+          }, PREBOOT_INTERVAL_MS);
+        }
+
         function sync(progress, message) {
           if (el.dataset.dismissed === "1") return;
           var clamped = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
@@ -211,11 +254,11 @@
           var fillEl = el.querySelector("[data-preboot-fill]");
           if (fillEl) fillEl.style.width = next + "%";
           if (message) {
-            var msgEl = el.querySelector("[data-preboot-message]");
-            if (msgEl) msgEl.textContent = message;
+            setPrebootMessage(message);
           }
         }
         function dismiss(opts) {
+          stopMessageRotation();
           if (opts && opts.immediate) {
             el.dataset.dismissed = "1";
             el.remove();
@@ -238,17 +281,17 @@
         if (typeof window.__wniSetPrebootError !== "function") {
           window.__wniSetPrebootError = function (message) {
             if (el.dataset.dismissed === "1") return;
-            var msgEl = el.querySelector("[data-preboot-message]");
             if (message) {
               el.dataset.error = "1";
               el.classList.remove("is-hiding");
-              if (msgEl) msgEl.textContent = "Gagal memuat: " + message;
+              setPrebootMessage("Gagal memuat: " + message);
             } else {
               delete el.dataset.error;
             }
           };
         }
         sync(Number(el.dataset.progress || "5"), undefined);
+        startMessageRotation();
       })();
     </script>
     <script type="module" src="/src/main.ts"></script>
