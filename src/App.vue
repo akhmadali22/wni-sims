@@ -1,14 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from "vue";
 import GameBoard from "./components/GameBoard.vue";
 import PlayerPanel from "./components/PlayerPanel.vue";
 import DiceRoller from "./components/DiceRoller.vue";
 import GameLog from "./components/GameLog.vue";
 import GameSetup from "./components/GameSetup.vue";
-import MultiplayerLobby from "./components/MultiplayerLobby.vue";
 import AssetDrawer from "./components/AssetDrawer.vue";
 import CardDeckOverlay from "./components/CardDeckOverlay.vue";
 
+const MultiplayerLobby = defineAsyncComponent(() =>
+  trackedDynamicImport(() => import("./components/MultiplayerLobby.vue"), {
+    id: "chunk:MultiplayerLobby",
+    name: "MultiplayerLobby.vue",
+    category: "dynamic-import",
+    critical: false,
+  }),
+);
+
+import { useAppInit } from "./composables/useAppInit";
+import { trackedDynamicImport } from "./services/resourceLoaderTracker";
+import InitialLoadingScreen from "./components/InitialLoadingScreen.vue";
 import { useGame } from "./composables/useGame";
 import { useMultiplayer } from "./composables/useMultiplayer";
 import { PRISON_BAIL_FEE, TOLL_FEE } from "./config/economy";
@@ -43,6 +54,17 @@ import {
 } from "./audio/soundEffects";
 
 type PlayMode = "select" | "single" | "multiplayer";
+
+const appInit = useAppInit();
+
+function handleBoardRendererError(error: unknown): void {
+  const detail = error instanceof Error ? error.stack || error.message : String(error);
+  appInit.failCriticalStage(
+    "renderer-prep",
+    "Papan 3D gagal diinisialisasi. Aktifkan WebGL atau gunakan browser/perangkat yang mendukung WebGL.",
+    detail,
+  );
+}
 
 const playMode = ref<PlayMode>("select");
 const isLogOpen = ref(false);
@@ -419,7 +441,22 @@ watch(isPlayingNow, (playing) => {
   }
 });
 
+watch(
+  () => appInit.isReady.value,
+  (ready) => {
+    if (ready) {
+      window.__wniDismissPrebootLoader?.();
+    }
+  },
+  { immediate: true },
+);
+
+onMounted(() => {
+  void appInit.runInitialization(false);
+});
+
 onUnmounted(() => {
+  appInit.dispose();
   tryUnlockOrientation();
   stopBgmLoop();
   clearFeedback();
@@ -759,6 +796,19 @@ if (import.meta.env.DEV) {
 </script>
 
 <template>
+  <InitialLoadingScreen
+    :visible="!appInit.isReady.value"
+    :stage="appInit.stage.value"
+    :status-message="appInit.statusMessage.value"
+    :progress="appInit.progress.value"
+    :error-message="appInit.errorMessage.value"
+    :error-detail="appInit.errorDetail.value"
+    :can-retry="true"
+    :is-retrying="appInit.isRetrying.value"
+    version-label="v0.0.0"
+    @retry="void appInit.retryInitialization()"
+  />
+
   <main
     class="app"
     :class="{ 'app--playing': Boolean(activeGameState && activeTurnPlayer) }"
@@ -851,6 +901,7 @@ if (import.meta.env.DEV) {
     <div v-else-if="activeGameState && activeTurnPlayer" class="layout">
       <div class="main-column">
         <GameBoard
+          @renderer-error="handleBoardRendererError"
           :players="activeGameState.players"
           :movement-animation="
             isMultiplayerPlaying ? mp.movementAnimation.value : movementAnimation

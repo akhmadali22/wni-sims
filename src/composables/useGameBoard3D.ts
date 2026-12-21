@@ -22,6 +22,7 @@ export interface UseGameBoard3DOptions {
   dice?: () => [number, number] | null;
   selectedTileIndex?: () => number | null;
   onTileSelect: (tileIndex: number) => void;
+  onRendererError?: (error: unknown) => void;
 }
 
 export function useGameBoard3D(options: UseGameBoard3DOptions) {
@@ -48,17 +49,23 @@ export function useGameBoard3D(options: UseGameBoard3DOptions) {
     const el = options.containerRef.value;
     if (!el) return;
 
-    const instance = new WniBoard3D(el, {
-      onCameraStateChange: (snapshot) => {
-        cameraState.value = snapshot;
-      },
-      onHoverChange: (tooltip) => {
-        hoveredTooltip.value = tooltip;
-      },
-      onTileSelect: (tileIndex) => {
-        options.onTileSelect(tileIndex);
-      },
-    });
+    let instance: WniBoard3D;
+    try {
+      instance = new WniBoard3D(el, {
+        onCameraStateChange: (snapshot) => {
+          cameraState.value = snapshot;
+        },
+        onHoverChange: (tooltip) => {
+          hoveredTooltip.value = tooltip;
+        },
+        onTileSelect: (tileIndex) => {
+          options.onTileSelect(tileIndex);
+        },
+      });
+    } catch (error) {
+      options.onRendererError?.(error);
+      return;
+    }
 
     boardInstance.value = instance;
     cameraState.value = instance.getCameraSnapshot();

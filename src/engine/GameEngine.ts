@@ -73,7 +73,17 @@ function shuffleIds(ids: readonly string[], random: RandomSource): string[] {
   return arr;
 }
 
-export function validateBoardAndEconomyCompatibility(state: GameState): void {
+export function validateBoardAndEconomyCompatibility(state?: GameState): void {
+  if (!state) {
+    if (
+      typeof BOARD_LAYOUT_VERSION !== "string" ||
+      typeof ECONOMY_PROFILE_VERSION !== "string"
+    ) {
+      throw new Error("Versi papan atau ekonomi tidak tersedia.");
+    }
+    return;
+  }
+
   if (
     state.boardVersion !== BOARD_LAYOUT_VERSION ||
     state.economyVersion !== ECONOMY_PROFILE_VERSION

@@ -19,7 +19,10 @@ const props = defineProps<{
   focusTileRequest?: { tileIndex: number; seq: number } | null;
   highlightedTileIndex?: number | null;
 }>();
-const emit = defineEmits<{ landscape: [] }>();
+const emit = defineEmits<{
+  landscape: [];
+  "renderer-error": [error: unknown];
+}>();
 
 const viewportRef = ref<HTMLElement | null>(null);
 const selectedTileIndex = ref<number | null>(null);
@@ -107,6 +110,7 @@ const {
   dice: () => props.dice ?? null,
   selectedTileIndex: () => selectedTileIndex.value ?? props.highlightedTileIndex ?? null,
   onTileSelect: selectTile,
+  onRendererError: (error) => emit("renderer-error", error),
 });
 
 watch(

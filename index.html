@@ -5,9 +5,252 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>wni-sims</title>
+    <style>
+      #wni-preboot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        background:
+          radial-gradient(circle at 20% 15%, rgba(246, 200, 81, 0.16), transparent 34%),
+          radial-gradient(circle at 82% 85%, rgba(25, 122, 86, 0.2), transparent 42%),
+          linear-gradient(150deg, #f3f8f4 0%, #e4efe8 55%, #d6e6dc 100%);
+        color: #1e3028;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition: opacity 260ms ease-out, visibility 260ms ease-out;
+      }
+
+      #wni-preboot-loader.is-hiding {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      #wni-preboot-loader .preboot-card {
+        width: min(440px, 100%);
+        padding: 28px 26px 24px;
+        border: 1px solid #b9cec0;
+        border-radius: 24px;
+        background: rgba(255, 255, 255, 0.95);
+        box-shadow: 0 22px 54px rgba(8, 60, 45, 0.16);
+        display: grid;
+        gap: 14px;
+      }
+
+      #wni-preboot-loader .preboot-brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      #wni-preboot-loader .preboot-logo {
+        position: relative;
+        width: 52px;
+        height: 52px;
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        border-radius: 16px;
+        background: linear-gradient(145deg, #083c2d, #197a56);
+        color: #ffffff;
+        font-weight: 900;
+        font-size: 15px;
+        letter-spacing: 0.04em;
+        box-shadow: 0 10px 22px rgba(8, 60, 45, 0.22);
+      }
+
+      #wni-preboot-loader .preboot-ring {
+        position: absolute;
+        inset: -4px;
+        border-radius: 19px;
+        border: 2px solid transparent;
+        border-top-color: #f6c851;
+        border-right-color: rgba(25, 122, 86, 0.45);
+        animation: wni-preboot-spin 1.15s linear infinite;
+      }
+
+      #wni-preboot-loader .preboot-kicker {
+        display: block;
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #197a56;
+      }
+
+      #wni-preboot-loader .preboot-title {
+        margin: 2px 0 0;
+        font-size: 22px;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        color: #083c2d;
+      }
+
+      #wni-preboot-loader .preboot-message {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 700;
+        color: #243b30;
+      }
+
+      #wni-preboot-loader .preboot-pct {
+        font-size: 20px;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+        color: #083c2d;
+      }
+
+      #wni-preboot-loader .preboot-bar-track {
+        position: relative;
+        width: 100%;
+        height: 9px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #e2ede6;
+      }
+
+      #wni-preboot-loader .preboot-bar-fill {
+        width: 5%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #197a56, #269c70);
+        transition: width 260ms ease-out;
+        animation: wni-preboot-bar 1.35s ease-in-out infinite;
+      }
+
+      #wni-preboot-loader.is-determinate .preboot-bar-fill {
+        animation: none;
+      }
+
+      @keyframes wni-preboot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes wni-preboot-bar {
+        0% {
+          transform: translateX(-110%);
+        }
+        50% {
+          transform: translateX(135%);
+        }
+        100% {
+          transform: translateX(260%);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #wni-preboot-loader,
+        #wni-preboot-loader .preboot-ring,
+        #wni-preboot-loader .preboot-bar-fill {
+          animation: none;
+          transition: none;
+        }
+      }
+
+      @media (max-width: 520px) {
+        #wni-preboot-loader .preboot-card {
+          padding: 22px 18px 20px;
+          border-radius: 20px;
+        }
+
+        #wni-preboot-loader .preboot-title {
+          font-size: 19px;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div
+      id="wni-preboot-loader"
+      class="is-determinate"
+      data-progress="5"
+      role="status"
+      aria-live="polite"
+      aria-label="Memuat WNI Simulator"
+    >
+      <div class="preboot-card">
+        <div class="preboot-brand">
+          <div class="preboot-logo" aria-hidden="true">
+            <span class="preboot-ring"></span>
+            <span>WNI</span>
+          </div>
+          <div>
+            <span class="preboot-kicker">Simulasi Kehidupan</span>
+            <h1 class="preboot-title">WNI Simulator</h1>
+          </div>
+        </div>
+        <p class="preboot-message" data-preboot-message>Mempersiapkan WNI Simulator...</p>
+        <div class="preboot-pct" data-preboot-pct aria-hidden="true">5%</div>
+        <div class="preboot-bar-track" aria-hidden="true">
+          <div class="preboot-bar-fill" data-preboot-fill></div>
+        </div>
+      </div>
+    </div>
     <div id="app"></div>
+    <script>
+      (function () {
+        var el = document.getElementById("wni-preboot-loader");
+        if (!el) return;
+        function sync(progress, message) {
+          if (el.dataset.dismissed === "1") return;
+          var clamped = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
+          var prev = Number(el.dataset.progress || "5");
+          var next = Math.max(prev, clamped);
+          el.dataset.progress = String(next);
+          el.classList.add("is-determinate");
+          var pctEl = el.querySelector("[data-preboot-pct]");
+          if (pctEl) pctEl.textContent = next + "%";
+          var fillEl = el.querySelector("[data-preboot-fill]");
+          if (fillEl) fillEl.style.width = next + "%";
+          if (message) {
+            var msgEl = el.querySelector("[data-preboot-message]");
+            if (msgEl) msgEl.textContent = message;
+          }
+        }
+        function dismiss(opts) {
+          if (opts && opts.immediate) {
+            el.dataset.dismissed = "1";
+            el.remove();
+            return;
+          }
+          if (el.dataset.dismissed === "1") return;
+          sync(100, "Permainan siap!");
+          el.dataset.dismissed = "1";
+          el.classList.add("is-hiding");
+          window.setTimeout(function () {
+            el.remove();
+          }, 300);
+        }
+        if (typeof window.__wniSyncPrebootProgress !== "function") {
+          window.__wniSyncPrebootProgress = sync;
+        }
+        if (typeof window.__wniDismissPrebootLoader !== "function") {
+          window.__wniDismissPrebootLoader = dismiss;
+        }
+        if (typeof window.__wniSetPrebootError !== "function") {
+          window.__wniSetPrebootError = function (message) {
+            if (el.dataset.dismissed === "1") return;
+            var msgEl = el.querySelector("[data-preboot-message]");
+            if (message) {
+              el.dataset.error = "1";
+              el.classList.remove("is-hiding");
+              if (msgEl) msgEl.textContent = "Gagal memuat: " + message;
+            } else {
+              delete el.dataset.error;
+            }
+          };
+        }
+        sync(Number(el.dataset.progress || "5"), undefined);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
